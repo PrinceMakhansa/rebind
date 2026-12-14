@@ -1,0 +1,142 @@
+from __future__ import annotations
+
+import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any
+
+from ream.core.models import ReamError
+
+WD_FORMAT_DOCX = 16
+WD_EXPORT_FORMAT_PDF = 17
+WD_ALERTS_NONE = 0
+WD_DO_NOT_SAVE_CHANGES = 0
+
+
+def _load_com_modules() -> tuple[Any, Any]:
+    if sys.platform != "win32":
+        raise ReamError(
+            "ENGINE_UNAVAILABLE",
+            "Microsoft Word COM automation is only available on Windows.",
+        )
+    try:
+        import pythoncom  # type: ignore[import-untyped]
+        import win32com.client  # type: ignore[import-untyped]
+    except ImportError as exc:
+        raise ReamError(
+            "ENGINE_UNAVAILABLE",
+            "pywin32 is not installed.",
+            hint="Reinstall ream with Windows dependencies.",
+        ) from exc
+    return pythoncom, win32com.client
+
+
+def is_word_available() -> bool:
+    """Fast registry check for Microsoft Word COM availability without launching Word."""
+    if sys.platform != "win32":
+        return False
+    try:
+        import winreg
+
+        with winreg.OpenKey(winreg.HKEY_CLASSES_ROOT, r"Word.Application\CLSID"):
+            pass
+    except OSError:
+        return False
+
+    try:
+        _load_com_modules()
+    except ReamError:
+        return False
+    return True
+
+
+@contextmanager
+def _word_session() -> Iterator[Any]:
+    pythoncom, client = _load_com_modules()
+    pythoncom.CoInitialize()
+    app: Any = None
+    try:
+        app = client.DispatchEx("Word.Application")
+        app.Visible = False
+        app.DisplayAlerts = WD_ALERTS_NONE
+        try:
+            app.Options.ConfirmConversions = False
+        except Exception:
+            pass
+        yield app
+    except ReamError:
+        raise
+    except Exception as exc:
+        raise ReamError(
+            "WORD_COM_ERROR",
+            f"Microsoft Word failed: {exc}",
+            hint="Ensure Microsoft Word is activated and not blocked by a modal dialog.",
+        ) from exc
+    finally:
+        if app is not None:
+            try:
+                app.Quit(WD_DO_NOT_SAVE_CHANGES)
+            except Exception:
+                pass
+            app = None
+        try:
+            pythoncom.CoUninitialize()
+        except Exception:
+            pass
+
+
+def docx_to_pdf_word(src: Path, dst: Path) -> None:
+    """Convert a .docx/.doc file to PDF via an isolated Microsoft Word COM instance."""
+    src_abs = str(src.resolve())
+    dst_abs = str(dst.resolve())
+    with _word_session() as app:
+        doc: Any = None
+        try:
+            doc = app.Documents.Open(
+                src_abs,
+                ConfirmConversions=False,
+                ReadOnly=True,
+                AddToRecentFiles=False,
+            )
+            doc.ExportAsFixedFormat(dst_abs, WD_EXPORT_FORMAT_PDF)
+        except Exception as exc:
+            raise ReamError(
+                "WORD_COM_ERROR",
+                f"Microsoft Word could not export '{src.name}' to PDF: {exc}",
+            ) from exc
+        finally:
+            if doc is not None:
+                try:
+                    doc.Close(WD_DO_NOT_SAVE_CHANGES)
+                except Exception:
+                    pass
+                doc = None
+
+
+def pdf_to_docx_word(src: Path, dst: Path) -> None:
+    """Convert a PDF file to DOCX via Microsoft Word's built-in PDF reflow engine."""
+    src_abs = str(src.resolve())
+    dst_abs = str(dst.resolve())
+    with _word_session() as app:
+        doc: Any = None
+        try:
+            doc = app.Documents.Open(
+                src_abs,
+                ConfirmConversions=False,
+                ReadOnly=True,
+                AddToRecentFiles=False,
+            )
+            doc.SaveAs2(dst_abs, FileFormat=WD_FORMAT_DOCX)
+        except Exception as exc:
+            raise ReamError(
+                "WORD_COM_ERROR",
+                f"Microsoft Word could not convert '{src.name}' to DOCX: {exc}",
+            ) from exc
+        finally:
+            if doc is not None:
+                try:
+                    doc.Close(WD_DO_NOT_SAVE_CHANGES)
+                except Exception:
+                    pass
+                doc = None
