@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ream"
+version = "0.1.0"
+description = "Local, ad-free document conversion utility for Windows"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+dependencies = [
+    "pymupdf>=1.24",
+    "pillow>=10.0",
+    "pdf2docx>=0.5.8",
+    "pywebview>=5.0",
+    "pywin32>=306; sys_platform == 'win32'",
+]
+
+[project.scripts]
+ream = "ream.__main__:main"
+
+[project.gui-scripts]
+ream-ui = "ream.ui.app:launch_ui"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ream"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "word: live Microsoft Word COM smoke test",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
