@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ream</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-mark" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+          <rect x="2" y="2.5" width="9.5" height="11" rx="1.5" stroke="currentColor" stroke-width="1.4" />
+          <path d="M5 13.5V14H13C13.55 14 14 13.55 14 13V5H11.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+        <span class="brand-name">Ream</span>
+      </div>
+      <div class="topbar-actions">
+        <button id="btn-add-top" class="btn btn-ghost hidden" type="button">Add files</button>
+        <button id="btn-clear-top" class="btn btn-ghost hidden" type="button">Clear</button>
+        <button id="btn-settings" class="btn btn-icon" type="button" aria-label="Settings" title="Settings">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <circle cx="8" cy="8" r="2.2" stroke="currentColor" stroke-width="1.4" />
+            <path d="M8 1.75V3.1M8 12.9V14.25M1.75 8H3.1M12.9 8H14.25M3.58 3.58L4.53 4.53M11.47 11.47L12.42 12.42M12.42 3.58L11.47 4.53M4.53 11.47L3.58 12.42" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Empty Drop State -->
+      <section id="empty-state" class="dropzone" tabindex="0" role="button" aria-label="Choose or drop files">
+        <div class="dropzone-inner">
+          <svg class="dropzone-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M12 16V4M12 4L7.5 8.5M12 4L16.5 8.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+            <path d="M4 16.5V18.5C4 19.33 4.67 20 5.5 20H18.5C19.33 20 20 19.33 20 18.5V16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+          </svg>
+          <p class="dropzone-title">Drop files here</p>
+          <p class="dropzone-formats">PDF, DOCX, DOC, PNG, JPG, WEBP</p>
+          <button id="btn-choose" class="btn btn-secondary" type="button">Choose files</button>
+        </div>
+      </section>
+
+      <!-- Loaded Queue & Controls State -->
+      <section id="active-state" class="workspace-stack hidden">
+        <div class="section-header">
+          <span id="queue-summary" class="section-meta"></span>
+        </div>
+
+        <ul id="file-list" class="file-list" aria-label="Queued files"></ul>
+
+        <!-- Contextual Operation Bar -->
+        <div id="op-panel" class="panel">
+          <div id="op-tabs" class="tab-bar" role="tablist"></div>
+
+          <div id="op-options" class="options-area"></div>
+        </div>
+
+        <!-- Inline Notice / Error / Result -->
+        <div id="error-banner" class="banner banner-error hidden" role="alert">
+          <div class="banner-text">
+            <strong id="error-message"></strong>
+            <span id="error-hint" class="banner-sub"></span>
+          </div>
+          <button id="btn-dismiss-error" class="btn btn-ghost btn-sm" type="button">Dismiss</button>
+        </div>
+
+        <div id="result-panel" class="panel result-panel hidden">
+          <div class="result-info">
+            <div id="result-title" class="result-title"></div>
+            <div id="result-meta" class="result-meta mono"></div>
+            <div id="result-warnings" class="result-warnings hidden"></div>
+          </div>
+          <div class="result-actions">
+            <button id="btn-open-output" class="btn btn-secondary btn-sm" type="button">Open</button>
+            <button id="btn-reveal-output" class="btn btn-secondary btn-sm" type="button">Show in Explorer</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer id="action-bar" class="footer hidden">
+      <div class="progress-wrap">
+        <div id="progress-track" class="progress-track hidden">
+          <div id="progress-fill" class="progress-fill"></div>
+        </div>
+        <span id="status-text" class="status-text"></span>
+      </div>
+      <button id="btn-run" class="btn btn-primary" type="button">Convert</button>
+    </footer>
+  </div>
+
+  <!-- Settings Dialog -->
+  <div id="settings-backdrop" class="modal-backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settings-heading">
+      <div class="modal-header">
+        <h2 id="settings-heading">Settings</h2>
+        <button id="btn-close-settings" class="btn btn-ghost btn-sm" type="button">Close</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="field">
+          <label for="setting-engine">PDF to Word engine</label>
+          <select id="setting-engine" class="select">
+            <option value="fast">Fast (pdf2docx — works everywhere)</option>
+            <option value="word">High-Fidelity (Microsoft Word COM)</option>
+          </select>
+          <p id="word-availability-note" class="field-hint"></p>
+        </div>
+
+        <div class="field">
+          <label for="setting-output-mode">Default output location</label>
+          <select id="setting-output-mode" class="select">
+            <option value="same_as_source">Next to source file</option>
+            <option value="custom">Custom folder</option>
+          </select>
+          <div id="custom-dir-row" class="inline-row hidden">
+            <input id="setting-custom-dir" class="input mono" type="text" readonly placeholder="No folder selected" />
+            <button id="btn-pick-folder" class="btn btn-secondary btn-sm" type="button">Browse</button>
+          </div>
+        </div>
+
+        <div id="windows-menu-field" class="field">
+          <div class="toggle-row">
+            <div>
+              <label for="setting-menu-toggle">Windows Explorer right-click menu</label>
+              <p class="field-hint">Registers per-user HKCU submenu (no admin required). On Windows 11, use Shift + Right-Click.</p>
+            </div>
+            <input id="setting-menu-toggle" class="checkbox" type="checkbox" />
+          </div>
+          <p id="menu-status-note" class="field-hint"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
