@@ -53,6 +53,134 @@ def test_pdf_to_docx_word_unavailable_and_auto_fallback(
     assert any("pdf2docx" in w.lower() for w in warnings)
 
 
+def test_pdf_to_docx_auto_falls_back_when_word_raises_at_runtime(
+    tmp_path: Path,
+    make_pdf: Callable[..., Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    src = make_pdf("runtime_fb.pdf", pages=1, text_prefix="Runtime Fallback")
+    monkeypatch.setattr(docx_ops.word_com, "is_word_available", lambda: True)
+
+    def _boom(s: Path, d: Path) -> None:
+        raise ReamError("WORD_COM_ERROR", "Unactivated Word")
+
+    monkeypatch.setattr(docx_ops.word_com, "pdf_to_docx_word", _boom)
+
+    outputs, warnings = docx_ops.pdf_to_docx(src, tmp_path, engine="auto")
+    assert outputs[0].exists()
+    assert any("pdf2docx" in w.lower() for w in warnings)
+
+
+def test_docx_to_pdf_reuses_single_word_session_for_batch(
+    tmp_path: Path,
+    make_docx: Callable[..., Path],
+    make_pdf: Callable[..., Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    d1 = make_docx("one.docx", text="One")
+    d2 = make_docx("two.docx", text="Two")
+    sample_pdf = make_pdf("tpl.pdf", pages=1)
+    sessions = 0
+
+    class FakeDoc:
+        def ExportAsFixedFormat(self, dst_abs: str, fmt: int) -> None:
+            Path(dst_abs).write_bytes(sample_pdf.read_bytes())
+
+        def Close(self, save_changes: int = 0) -> None:
+            pass
+
+    class FakeDocuments:
+        def Open(self, *args: Any, **kwargs: Any) -> FakeDoc:
+            return FakeDoc()
+
+    class FakeWord:
+        Visible = True
+        DisplayAlerts = 1
+
+        def __init__(self) -> None:
+            self.Documents = FakeDocuments()
+
+        def Quit(self, save_changes: int = 0) -> None:
+            pass
+
+    def _dispatch(prog_id: str) -> FakeWord:
+        nonlocal sessions
+        sessions += 1
+        return FakeWord()
+
+    monkeypatch.setattr(docx_ops.word_com, "is_word_available", lambda: True)
+    monkeypatch.setattr(
+        word_com,
+        "_load_com_modules",
+        lambda: (
+            type(
+                "FakePyCom",
+                (),
+                {
+                    "CoInitialize": staticmethod(lambda: None),
+                    "CoUninitialize": staticmethod(lambda: None),
+                },
+            ),
+            type("FakeClient", (), {"DispatchEx": staticmethod(_dispatch)}),
+        ),
+    )
+
+    outputs, warnings = docx_ops.docx_to_pdf([d1, d2], tmp_path)
+    assert len(outputs) == 2 and warnings == []
+    assert sessions == 1
+
+
+def test_word_com_drops_app_reference_before_co_uninitialize(
+    tmp_path: Path,
+    make_docx: Callable[..., Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    events: list[str] = []
+
+    class FakeDoc:
+        def ExportAsFixedFormat(self, dst_abs: str, fmt: int) -> None:
+            Path(dst_abs).write_bytes(b"%PDF-1.4")
+
+        def Close(self, save_changes: int = 0) -> None:
+            events.append("doc.Close")
+
+    class FakeDocuments:
+        def Open(self, *args: Any, **kwargs: Any) -> FakeDoc:
+            return FakeDoc()
+
+    class FakeWord:
+        Visible = True
+        DisplayAlerts = 1
+
+        def __init__(self) -> None:
+            self.Documents = FakeDocuments()
+
+        def Quit(self, save_changes: int = 0) -> None:
+            events.append("app.Quit")
+
+        def __del__(self) -> None:
+            events.append("app.__del__")
+
+    monkeypatch.setattr(
+        word_com,
+        "_load_com_modules",
+        lambda: (
+            type(
+                "FakePyCom",
+                (),
+                {
+                    "CoInitialize": staticmethod(lambda: events.append("CoInit")),
+                    "CoUninitialize": staticmethod(lambda: events.append("CoUninit")),
+                },
+            ),
+            type("FakeClient", (), {"DispatchEx": staticmethod(lambda _p: FakeWord())}),
+        ),
+    )
+
+    word_com.docx_to_pdf_word(make_docx("ref.docx"), tmp_path / "ref.pdf")
+    assert events.index("app.__del__") < events.index("CoUninit")
+
+
 def test_docx_to_pdf_falls_back_to_soffice_when_word_fails(
     tmp_path: Path,
     make_docx: Callable[..., Path],

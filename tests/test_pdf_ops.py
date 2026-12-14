@@ -36,6 +36,41 @@ def test_merge_requires_at_least_two_files(
     assert exc.value.code == "INVALID_INPUT"
 
 
+def test_merge_explicit_output_path_never_clobbers_existing_or_input(
+    tmp_path: Path, make_pdf: Callable[..., Path]
+) -> None:
+    p1 = make_pdf("a.pdf", pages=1, text_prefix="A")
+    p2 = make_pdf("b.pdf", pages=1, text_prefix="B")
+    orig_p1_bytes = p1.read_bytes()
+
+    outputs, _ = merge_pdfs([p1, p2], tmp_path, output_path=p1)
+    assert outputs[0].name == "a (2).pdf"
+    assert p1.read_bytes() == orig_p1_bytes
+
+
+def test_compress_compares_against_raw_stream_size(
+    tmp_path: Path,
+) -> None:
+    # A 1-bit monochrome Flate-compressed image is tiny in PDF stream (~few hundred bytes)
+    # even though its decoded PNG representation is larger; compress must not bloat it.
+    src = tmp_path / "mono_scan.pdf"
+    doc = pymupdf.open()
+    page = doc.new_page(width=595, height=842)
+    from PIL import Image
+
+    img = Image.new("1", (1600, 1200), 1)
+    import io
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    page.insert_image(pymupdf.Rect(72, 72, 520, 420), stream=buf.getvalue())
+    doc.save(str(src), garbage=4, deflate=True, clean=True)
+    doc.close()
+
+    outputs, _ = compress_pdf(src, tmp_path, preset="balanced")
+    assert outputs[0].stat().st_size <= src.stat().st_size
+
+
 def test_split_extract_and_burst(tmp_path: Path, make_pdf: Callable[..., Path]) -> None:
     src = make_pdf("book.pdf", pages=4, text_prefix="Ch")
 

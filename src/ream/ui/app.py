@@ -265,7 +265,7 @@ class ReamAPI:
             return False
         try:
             if sys.platform == "win32":
-                subprocess.Popen(["explorer.exe", f"/select,{target.resolve()}"])
+                subprocess.Popen(["explorer.exe", "/select,", str(target.resolve())])
             elif sys.platform == "darwin":
                 subprocess.Popen(["open", "-R", str(target.resolve())])
             else:

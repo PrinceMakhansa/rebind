@@ -77,3 +77,44 @@ def test_pdf_to_images_encrypted_raises(
     with pytest.raises(ReamError) as exc:
         pdf_to_images(locked, tmp_path)
     assert exc.value.code == "PDF_ENCRYPTED"
+
+
+def test_images_to_pdf_explicit_output_path_does_not_overwrite(
+    tmp_path: Path, make_image: Callable[..., Path]
+) -> None:
+    img = make_image("shot.png")
+    existing = tmp_path / "album.pdf"
+    existing.write_bytes(b"keep-me")
+
+    outputs, _ = images_to_pdf([img], tmp_path, output_path=existing)
+    assert outputs[0].name == "album (2).pdf"
+    assert existing.read_bytes() == b"keep-me"
+
+
+def test_images_to_pdf_trns_transparency_flattens_to_white(tmp_path: Path) -> None:
+    # RGB PNG with tRNS chunk (color (0,0,0) marked transparent) must composite to white, not black
+    src = tmp_path / "trns.png"
+    img = Image.new("RGB", (40, 40), (0, 0, 0))
+    img.save(src, transparency=(0, 0, 0))
+
+    outputs, _ = images_to_pdf([src], tmp_path, page_size="fit")
+    with pymupdf.open(outputs[0]) as doc:
+        pix = doc[0].get_pixmap(dpi=72, alpha=False)
+        sample = pix.pixel(pix.width // 2, pix.height // 2)
+        assert sample[0] > 240 and sample[1] > 240 and sample[2] > 240
+
+
+def test_images_to_pdf_wraps_decompression_bomb_as_ream_error(
+    tmp_path: Path,
+    make_image: Callable[..., Path],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    img = make_image("pic.png")
+
+    def _bomb(*args: object, **kwargs: object) -> object:
+        raise Image.DecompressionBombError("too huge")
+
+    monkeypatch.setattr(Image, "open", _bomb)
+    with pytest.raises(ReamError) as exc:
+        images_to_pdf([img], tmp_path)
+    assert exc.value.code == "INVALID_INPUT"

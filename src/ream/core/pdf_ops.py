@@ -39,6 +39,9 @@ def open_pdf(path: Path) -> pymupdf.Document:
             f"'{path.name}' is password-protected and cannot be processed.",
             hint="Remove the PDF password first.",
         )
+    if len(doc) < 1:
+        doc.close()
+        raise ReamError("INVALID_INPUT", f"'{path.name}' has no pages.")
     return doc
 
 
@@ -64,7 +67,7 @@ def merge_pdfs(
             docs.append(open_pdf(path))
 
         target = (
-            output_path
+            unique_path(output_path.parent, output_path.stem, output_path.suffix or ".pdf")
             if output_path is not None
             else unique_path(output_dir, f"{inputs[0].stem}_merged", ".pdf")
         )
@@ -207,8 +210,12 @@ def _downsample_images(
             if not base or not base.get("image"):
                 continue
             orig_bytes: bytes = base["image"]
+            raw_stream = doc.xref_stream_raw(xref)
+            stored_size = min(len(orig_bytes), len(raw_stream)) if raw_stream else len(orig_bytes)
             try:
                 pil_img = Image.open(io.BytesIO(orig_bytes))
+                if pil_img.mode == "1" and max(pil_img.size) <= max_dim:
+                    continue
                 if pil_img.mode not in ("RGB", "L"):
                     pil_img = pil_img.convert("RGB")
                 if max(pil_img.size) > max_dim:
@@ -219,7 +226,7 @@ def _downsample_images(
             except Exception:
                 continue
 
-            if len(new_bytes) < len(orig_bytes):
+            if len(new_bytes) < stored_size:
                 page.replace_image(xref, stream=new_bytes)
 
 

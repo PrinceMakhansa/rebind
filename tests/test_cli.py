@@ -80,3 +80,36 @@ def test_cli_context_error_triggers_error_toast(
     assert code == 1
     assert len(toasts) == 1
     assert "failed" in toasts[0][0].lower() or "error" in toasts[0][0].lower()
+
+
+def test_cli_catches_unexpected_errors_without_traceback(
+    tmp_path: Path,
+    make_pdf: Callable[..., Path],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    pdf = make_pdf("a.pdf", pages=1)
+
+    def _boom(_req: object) -> object:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(cli, "run_job", _boom)
+    code = cli.main(["compress", str(pdf)])
+    assert code == 1
+    captured = capsys.readouterr()
+    assert "disk full" in captured.err.lower()
+    assert "Traceback" not in captured.err
+
+
+def test_cli_out_dir_named_dot_pdf_treated_as_directory(
+    tmp_path: Path,
+    make_pdf: Callable[..., Path],
+) -> None:
+    p1 = make_pdf("a.pdf", pages=1)
+    p2 = make_pdf("b.pdf", pages=1)
+    weird_dir = tmp_path / "folder.pdf"
+    weird_dir.mkdir()
+
+    code = cli.main(["merge", str(p1), str(p2), "--out", str(weird_dir)])
+    assert code == 0
+    assert (weird_dir / "a_merged.pdf").exists()

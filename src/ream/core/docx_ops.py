@@ -46,22 +46,33 @@ def _convert_with_soffice(src: Path, dst: Path) -> None:
         )
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     with tempfile.TemporaryDirectory(prefix="ream_soffice_") as tmp_dir:
-        proc = subprocess.run(
-            [
-                str(soffice),
-                "--headless",
-                "--convert-to",
-                "pdf",
-                "--outdir",
-                tmp_dir,
-                str(src.resolve()),
-            ],
-            capture_output=True,
-            text=True,
-            timeout=120,
-            creationflags=creationflags,
-            check=False,
-        )
+        try:
+            proc = subprocess.run(
+                [
+                    str(soffice),
+                    "--headless",
+                    "--convert-to",
+                    "pdf",
+                    "--outdir",
+                    tmp_dir,
+                    str(src.resolve()),
+                ],
+                capture_output=True,
+                text=True,
+                timeout=120,
+                creationflags=creationflags,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise ReamError(
+                "CONVERSION_FAILED",
+                f"LibreOffice timed out converting '{src.name}' to PDF.",
+            ) from exc
+        except OSError as exc:
+            raise ReamError(
+                "CONVERSION_FAILED",
+                f"Could not launch LibreOffice for '{src.name}': {exc}",
+            ) from exc
         produced = Path(tmp_dir) / f"{src.stem}.pdf"
         if proc.returncode != 0 or not produced.is_file():
             detail = (proc.stderr or proc.stdout or "").strip()
@@ -70,7 +81,13 @@ def _convert_with_soffice(src: Path, dst: Path) -> None:
                 f"LibreOffice failed to convert '{src.name}' to PDF.",
                 hint=detail or None,
             )
-        shutil.copy2(produced, dst)
+        try:
+            shutil.copyfile(produced, dst)
+        except OSError as exc:
+            raise ReamError(
+                "CONVERSION_FAILED",
+                f"Could not write converted PDF for '{src.name}': {exc}",
+            ) from exc
 
 
 def _convert_pdf_with_pdf2docx(src: Path, dst: Path) -> None:
@@ -129,12 +146,20 @@ def pdf_to_docx(
         try:
             word_com.pdf_to_docx_word(src, staging)
             os.replace(staging, target)
+            _report(progress, 1.0, "Done")
+            return [target], warnings
+        except ReamError:
+            staging.unlink(missing_ok=True)
+            if engine == "auto":
+                warnings.append("Microsoft Word failed; fell back to fast pdf2docx engine.")
+            else:
+                raise
         except BaseException:
             staging.unlink(missing_ok=True)
             raise
-    else:
-        with atomic_output(target) as tmp:
-            _convert_pdf_with_pdf2docx(src, tmp)
+
+    with atomic_output(target) as tmp:
+        _convert_pdf_with_pdf2docx(src, tmp)
 
     _report(progress, 1.0, "Done")
     return [target], warnings
@@ -151,44 +176,94 @@ def docx_to_pdf(
     outputs: list[Path] = []
     warnings: list[str] = []
     total = len(inputs)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    # Reuse a single isolated Word COM instance across multi-file batches
+    word_available = word_com.is_word_available()
+    failed_for_soffice: list[tuple[int, Path, ReamError]] = []
+
+    if word_available and len(inputs) > 1:
+        staged: list[tuple[Path, Path]] = []
+        try:
+            def _batch(app: object) -> None:
+                for idx, src in enumerate(inputs):
+                    _report(progress, (idx + 0.2) / total, f"Converting {src.name} to PDF...")
+                    target = unique_path(output_dir, src.stem, ".pdf")
+                    staging = target.with_name(f".{target.stem}.{uuid4().hex[:8]}.pdf")
+                    staged.append((staging, target))
+                    try:
+                        word_com.export_doc_to_pdf(app, src, staging)
+                        os.replace(staging, target)
+                        outputs.append(target)
+                    except ReamError as exc:
+                        staging.unlink(missing_ok=True)
+                        failed_for_soffice.append((idx, src, exc))
+
+            word_com.run_with_word_app(_batch)
+        except ReamError as exc:
+            for staging, _ in staged:
+                staging.unlink(missing_ok=True)
+            failed_for_soffice = [(i, p, exc) for i, p in enumerate(inputs)]
+            outputs.clear()
+
+        for _, src, word_err in failed_for_soffice:
+            _convert_single_docx_with_fallback(src, output_dir, outputs, warnings, word_err)
+        _report(progress, 1.0, "Done")
+        return outputs, warnings
 
     for idx, src in enumerate(inputs):
         _report(progress, (idx + 0.2) / total, f"Converting {src.name} to PDF...")
         target = unique_path(output_dir, src.stem, ".pdf")
-        target.parent.mkdir(parents=True, exist_ok=True)
         staging = target.with_name(f".{target.stem}.{uuid4().hex[:8]}.pdf")
 
         word_ok = False
         word_err: ReamError | None = None
         try:
-            if word_com.is_word_available():
+            if word_available:
                 try:
                     word_com.docx_to_pdf_word(src, staging)
                     word_ok = True
                 except ReamError as exc:
                     word_err = exc
 
-            if not word_ok:
-                if find_soffice() is not None:
-                    _convert_with_soffice(src, staging)
-                    if word_err is not None:
-                        warnings.append(
-                            f"Word COM failed for {src.name}; fell back to LibreOffice."
-                        )
-                elif word_err is not None:
-                    raise word_err
-                else:
-                    raise ReamError(
-                        "ENGINE_UNAVAILABLE",
-                        "Microsoft Word or LibreOffice is required to convert Word files to PDF.",
-                        hint="Install Microsoft Word or LibreOffice.",
-                    )
-
-            os.replace(staging, target)
-            outputs.append(target)
+            if word_ok:
+                os.replace(staging, target)
+                outputs.append(target)
+            else:
+                staging.unlink(missing_ok=True)
+                _convert_single_docx_with_fallback(src, output_dir, outputs, warnings, word_err)
         except BaseException:
             staging.unlink(missing_ok=True)
             raise
 
     _report(progress, 1.0, "Done")
     return outputs, warnings
+
+
+def _convert_single_docx_with_fallback(
+    src: Path,
+    output_dir: Path,
+    outputs: list[Path],
+    warnings: list[str],
+    word_err: ReamError | None,
+) -> None:
+    if find_soffice() is not None:
+        target = unique_path(output_dir, src.stem, ".pdf")
+        staging = target.with_name(f".{target.stem}.{uuid4().hex[:8]}.pdf")
+        try:
+            _convert_with_soffice(src, staging)
+            os.replace(staging, target)
+            outputs.append(target)
+            if word_err is not None:
+                warnings.append(f"Word COM failed for {src.name}; fell back to LibreOffice.")
+        except BaseException:
+            staging.unlink(missing_ok=True)
+            raise
+    elif word_err is not None:
+        raise word_err
+    else:
+        raise ReamError(
+            "ENGINE_UNAVAILABLE",
+            "Microsoft Word or LibreOffice is required to convert Word files to PDF.",
+            hint="Install Microsoft Word or LibreOffice.",
+        )

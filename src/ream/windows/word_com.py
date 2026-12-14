@@ -1,10 +1,10 @@
 from __future__ import annotations
 
+import gc
 import sys
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Callable
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from ream.core.models import ReamError
 
@@ -12,6 +12,8 @@ WD_FORMAT_DOCX = 16
 WD_EXPORT_FORMAT_PDF = 17
 WD_ALERTS_NONE = 0
 WD_DO_NOT_SAVE_CHANGES = 0
+
+_T = TypeVar("_T")
 
 
 def _load_com_modules() -> tuple[Any, Any]:
@@ -51,8 +53,8 @@ def is_word_available() -> bool:
     return True
 
 
-@contextmanager
-def _word_session() -> Iterator[Any]:
+def run_with_word_app(fn: Callable[[Any], _T]) -> _T:
+    """Run callback with an isolated Word COM app, releasing all proxies before CoUninitialize."""
     pythoncom, client = _load_com_modules()
     pythoncom.CoInitialize()
     app: Any = None
@@ -64,7 +66,7 @@ def _word_session() -> Iterator[Any]:
             app.Options.ConfirmConversions = False
         except Exception:
             pass
-        yield app
+        return fn(app)
     except ReamError:
         raise
     except Exception as exc:
@@ -80,45 +82,51 @@ def _word_session() -> Iterator[Any]:
             except Exception:
                 pass
             app = None
+        gc.collect()
         try:
             pythoncom.CoUninitialize()
         except Exception:
             pass
 
 
-def docx_to_pdf_word(src: Path, dst: Path) -> None:
-    """Convert a .docx/.doc file to PDF via an isolated Microsoft Word COM instance."""
+def export_doc_to_pdf(app: Any, src: Path, dst: Path) -> None:
+    """Export a single Word document to PDF using an already-open isolated Word instance."""
     src_abs = str(src.resolve())
     dst_abs = str(dst.resolve())
-    with _word_session() as app:
-        doc: Any = None
-        try:
-            doc = app.Documents.Open(
-                src_abs,
-                ConfirmConversions=False,
-                ReadOnly=True,
-                AddToRecentFiles=False,
-            )
-            doc.ExportAsFixedFormat(dst_abs, WD_EXPORT_FORMAT_PDF)
-        except Exception as exc:
-            raise ReamError(
-                "WORD_COM_ERROR",
-                f"Microsoft Word could not export '{src.name}' to PDF: {exc}",
-            ) from exc
-        finally:
-            if doc is not None:
-                try:
-                    doc.Close(WD_DO_NOT_SAVE_CHANGES)
-                except Exception:
-                    pass
-                doc = None
+    doc: Any = None
+    try:
+        doc = app.Documents.Open(
+            src_abs,
+            ConfirmConversions=False,
+            ReadOnly=True,
+            AddToRecentFiles=False,
+        )
+        doc.ExportAsFixedFormat(dst_abs, WD_EXPORT_FORMAT_PDF)
+    except Exception as exc:
+        raise ReamError(
+            "WORD_COM_ERROR",
+            f"Microsoft Word could not export '{src.name}' to PDF: {exc}",
+        ) from exc
+    finally:
+        if doc is not None:
+            try:
+                doc.Close(WD_DO_NOT_SAVE_CHANGES)
+            except Exception:
+                pass
+            doc = None
+
+
+def docx_to_pdf_word(src: Path, dst: Path) -> None:
+    """Convert a .docx/.doc file to PDF via an isolated Microsoft Word COM instance."""
+    run_with_word_app(lambda app: export_doc_to_pdf(app, src, dst))
 
 
 def pdf_to_docx_word(src: Path, dst: Path) -> None:
     """Convert a PDF file to DOCX via Microsoft Word's built-in PDF reflow engine."""
     src_abs = str(src.resolve())
     dst_abs = str(dst.resolve())
-    with _word_session() as app:
+
+    def _run(app: Any) -> None:
         doc: Any = None
         try:
             doc = app.Documents.Open(
@@ -140,3 +148,5 @@ def pdf_to_docx_word(src: Path, dst: Path) -> None:
                 except Exception:
                     pass
                 doc = None
+
+    run_with_word_app(_run)

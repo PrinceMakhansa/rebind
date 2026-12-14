@@ -86,7 +86,13 @@ def run_job(
 ) -> JobResult:
     inputs = _validate_inputs(request)
     output_dir = Path(request.output_dir) if request.output_dir else inputs[0].parent
-    output_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        output_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise ReamError(
+            "INVALID_OUTPUT",
+            f"Could not create output directory '{output_dir}': {exc}",
+        ) from exc
     output_path = Path(request.output_path) if request.output_path else None
     opts = request.options
 

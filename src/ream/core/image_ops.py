@@ -34,9 +34,7 @@ def _normalize_image(path: Path) -> tuple[bytes, int, int, float, float]:
             dpi_x = float(dpi_info[0]) if dpi_info and dpi_info[0] >= 36 else 96.0
             dpi_y = float(dpi_info[1]) if dpi_info and dpi_info[1] >= 36 else 96.0
 
-            if transposed.mode in ("RGBA", "LA") or (
-                transposed.mode == "P" and "transparency" in transposed.info
-            ):
+            if "A" in transposed.getbands() or "transparency" in transposed.info:
                 rgba = transposed.convert("RGBA")
                 bg = Image.new("RGB", rgba.size, (255, 255, 255))
                 bg.paste(rgba, mask=rgba.getchannel("A"))
@@ -50,7 +48,14 @@ def _normalize_image(path: Path) -> tuple[bytes, int, int, float, float]:
             buf = io.BytesIO()
             rgb.save(buf, format="JPEG", quality=92, optimize=True)
             return buf.getvalue(), width, height, dpi_x, dpi_y
-    except (OSError, UnidentifiedImageError) as exc:
+    except (
+        OSError,
+        UnidentifiedImageError,
+        Image.DecompressionBombError,
+        SyntaxError,
+        ValueError,
+        EOFError,
+    ) as exc:
         raise ReamError(
             "INVALID_INPUT",
             f"Could not read '{path.name}' as a supported image.",
@@ -70,7 +75,7 @@ def images_to_pdf(
         raise ReamError("INVALID_OPTION", f"Unsupported page size: '{page_size}'.")
 
     if output_path is not None:
-        target = output_path
+        target = unique_path(output_path.parent, output_path.stem, output_path.suffix or ".pdf")
     elif len(inputs) == 1:
         target = unique_path(output_dir, inputs[0].stem, ".pdf")
     else:

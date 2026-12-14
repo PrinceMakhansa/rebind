@@ -3,6 +3,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from pathlib import Path
 
+import pytest
+
 from ream.ui.app import ReamAPI
 
 
@@ -74,3 +76,19 @@ def test_execute_job_sync_and_settings_roundtrip(
     assert out_file.exists()
     assert out_file.parent == tmp_path / "custom_out"
     assert res["input_bytes"] > 0 and res["output_bytes"] > 0
+
+
+def test_reveal_in_explorer_passes_separate_select_arg_for_spaced_paths(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import subprocess
+
+    spaced = tmp_path / "Q4 Report (Final).pdf"
+    spaced.write_bytes(b"%PDF-1.4")
+    called: list[list[str]] = []
+
+    monkeypatch.setattr(subprocess, "Popen", lambda args, **kw: called.append(list(args)))
+    api = ReamAPI(config_path=tmp_path / "config.json")
+    assert api.reveal_in_explorer(str(spaced)) is True
+    assert called[0] == ["explorer.exe", "/select,", str(spaced.resolve())]

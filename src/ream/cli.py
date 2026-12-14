@@ -25,7 +25,7 @@ def _resolve_out_args(out_arg: str | None) -> tuple[Path | None, Path | None]:
     if not out_arg:
         return None, None
     p = Path(out_arg)
-    if p.suffix.lower() == ".pdf":
+    if p.suffix.lower() == ".pdf" and not p.is_dir():
         return p.parent, p
     return p, None
 
@@ -172,7 +172,9 @@ def _run_context_action(action: str, file_arg: str) -> int:
         return 1
 
     secs = res.duration_ms / 1000.0
-    if len(res.outputs) == 1:
+    if not res.outputs:
+        summary = f"Completed ({secs:.1f}s)"
+    elif len(res.outputs) == 1:
         summary = f"Saved {res.outputs[0].name} ({_format_bytes(res.output_bytes)}, {secs:.1f}s)"
     else:
         summary = f"Saved {len(res.outputs)} files in {res.outputs[0].parent.name} ({secs:.1f}s)"
@@ -276,4 +278,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"error: {exc.message}", file=sys.stderr)
         if exc.hint:
             print(f"hint: {exc.hint}", file=sys.stderr)
+        return 1
+    except Exception as exc:
+        print(f"error: {exc}", file=sys.stderr)
         return 1
