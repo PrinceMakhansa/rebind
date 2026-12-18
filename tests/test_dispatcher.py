@@ -57,12 +57,21 @@ def test_inspect_file_returns_metadata(
 
     pdf_info = inspect_file(pdf)
     assert pdf_info["kind"] == "pdf"
+    assert pdf_info["exists"] is True
+    assert pdf_info["encrypted"] is False
     assert pdf_info["page_count"] == 4
     assert pdf_info["size_bytes"] == pdf.stat().st_size
 
     locked_info = inspect_file(locked)
     assert locked_info["kind"] == "pdf"
+    assert locked_info["exists"] is True
+    assert locked_info["encrypted"] is True
     assert locked_info["page_count"] is None
+
+    missing_info = inspect_file(tmp_path / "ghost.pdf")
+    assert missing_info["exists"] is False
+    assert missing_info["encrypted"] is False
+    assert missing_info["page_count"] is None
 
     assert inspect_file(docx)["kind"] == "docx"
     assert inspect_file(png)["kind"] == "image"

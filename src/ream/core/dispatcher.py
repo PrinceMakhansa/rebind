@@ -26,7 +26,7 @@ _ALLOWED_EXTS: dict[Operation, set[str]] = {
 
 
 def inspect_file(path: Path) -> dict[str, Any]:
-    """Return lightweight metadata for UI inspection without throwing on encrypted PDFs."""
+    """Return lightweight metadata for UI/agent inspection without throwing on encrypted PDFs."""
     ext = path.suffix.lower()
     if ext in PDF_EXTS:
         kind = "pdf"
@@ -37,12 +37,15 @@ def inspect_file(path: Path) -> dict[str, Any]:
     else:
         kind = "unsupported"
 
-    size_bytes = path.stat().st_size if path.is_file() else 0
+    exists = path.is_file()
+    size_bytes = path.stat().st_size if exists else 0
     page_count: int | None = None
-    if kind == "pdf" and path.is_file() and size_bytes > 0:
+    encrypted = False
+    if kind == "pdf" and exists and size_bytes > 0:
         try:
             with pymupdf.open(str(path)) as doc:
-                if not doc.needs_pass:
+                encrypted = bool(doc.needs_pass)
+                if not encrypted:
                     page_count = len(doc)
         except Exception:
             page_count = None
@@ -52,6 +55,8 @@ def inspect_file(path: Path) -> dict[str, Any]:
         "name": path.name,
         "ext": ext,
         "kind": kind,
+        "exists": exists,
+        "encrypted": encrypted,
         "size_bytes": size_bytes,
         "page_count": page_count,
     }

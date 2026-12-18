@@ -1,0 +1,76 @@
+---
+name: ream
+description: Use the local `ream` CLI directly for PDF, Word (.docx/.doc), and image conversions instead of writing ad-hoc Python scripts. Trigger whenever the user asks to convert PDF to Word, Word to PDF, merge PDFs, split or extract PDF pages, compress a PDF, rotate PDF pages, turn images (PNG/JPG/WEBP) into a PDF, render PDF pages to images, or inspect a PDF's page count or encryption status.
+---
+
+# Ream — Local Document CLI for Agents
+
+Use `ream` directly instead of writing throwaway `pypdf`/`python-docx`/`pdf2image` scripts or installing one-off libraries.
+
+## Rules
+
+1. **Always pass `--json`** so stdout is strict, machine-readable JSON (`ok`, `outputs`, `input_bytes`, `output_bytes`, `duration_ms`, `warnings`, or `code`/`message`/`hint` on error).
+2. **Never guess filenames** — Ream never overwrites existing files and may auto-suffix ` (2)`. Always read exact output paths from the `outputs` array in the JSON response.
+3. **Inspect first when unsure** — run `ream inspect <files...> --json` before splitting/rotating/converting unknown PDFs to check `exists`, `encrypted`, and `page_count`.
+4. **If `ream` is not on `PATH`**, run it via `uvx --from git+https://github.com/PrinceMakhansa/ream.git ream ...` or ask the user to install it globally with `uv tool install git+https://github.com/PrinceMakhansa/ream.git`.
+
+## Command Reference
+
+```bash
+# Inspect page count, size, kind, and encryption
+ream inspect file.pdf other.pdf --json
+
+# PDF -> Word (.docx)  (default engine: fast/pdf2docx; use auto or word for complex layouts on Windows)
+ream pdf2docx report.pdf --engine fast --json
+ream pdf2docx report.pdf --engine auto --out ./out --json
+
+# Word (.docx/.doc) -> PDF  (Microsoft Word COM on Windows, LibreOffice fallback)
+ream docx2pdf proposal.docx --json
+ream docx2pdf a.docx b.docx --out ./out --json
+
+# Merge PDFs (in order)
+ream merge part1.pdf part2.pdf --out merged.pdf --json
+
+# Split / extract pages (1-based ranges: "1-3, 5, 8-end") or burst every page
+ream split book.pdf --pages "1-3, 5, 8-end" --json
+ream split book.pdf --burst --out ./pages --json
+
+# Compress PDF (presets: light, balanced, max)
+ream compress scan.pdf --preset balanced --json
+
+# Rotate PDF pages clockwise (90, 180, 270; optional --pages)
+ream rotate slides.pdf --angle 90 --pages "2-4" --json
+
+# Images (PNG/JPG/WEBP) -> PDF (page-size: fit or a4; EXIF auto-oriented)
+ream img2pdf page1.png page2.webp --page-size a4 --out album.pdf --json
+
+# PDF -> Images (format: png or jpg; dpi: 72..600; optional --pages)
+ream pdf2img deck.pdf --format png --dpi 150 --pages "1-3" --json
+```
+
+## Response Schema
+
+**Success (exit `0`):**
+```json
+{
+  "ok": true,
+  "operation": "compress",
+  "outputs": ["D:\\docs\\scan_compressed.pdf"],
+  "input_bytes": 4200000,
+  "output_bytes": 890000,
+  "duration_ms": 310,
+  "warnings": []
+}
+```
+
+**Error (exit `1`):**
+```json
+{
+  "ok": false,
+  "code": "PDF_ENCRYPTED",
+  "message": "'locked.pdf' is password-protected and cannot be processed.",
+  "hint": "Remove the PDF password first."
+}
+```
+
+Common error codes: `INVALID_INPUT`, `INVALID_OPTION`, `INVALID_RANGE`, `INVALID_OUTPUT`, `PDF_ENCRYPTED`, `ENGINE_UNAVAILABLE`, `WORD_COM_ERROR`, `CONVERSION_FAILED`.

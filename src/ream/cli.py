@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
+from typing import Any
 
 from ream import __version__
 from ream.config import load_config
-from ream.core.dispatcher import run_job
+from ream.core.dispatcher import inspect_file, run_job
 from ream.core.models import JobRequest, JobResult, Operation, ReamError
 from ream.windows.notify import send_toast
 from ream.windows.registry import install_context_menu, uninstall_context_menu
@@ -30,62 +32,130 @@ def _resolve_out_args(out_arg: str | None) -> tuple[Path | None, Path | None]:
     return p, None
 
 
+def _emit_json(payload: dict[str, Any]) -> None:
+    print(json.dumps(payload, ensure_ascii=False))
+
+
 def build_parser() -> argparse.ArgumentParser:
+    # Shared parent lets --json appear either before or after the subcommand
+    json_parent = argparse.ArgumentParser(add_help=False)
+    json_parent.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        default=argparse.SUPPRESS,
+        help="Emit machine-readable JSON to stdout",
+    )
+
     parser = argparse.ArgumentParser(
         prog="ream",
         description="Local document conversion utility.",
     )
     parser.add_argument("--version", action="version", version=f"ream {__version__}")
+    parser.add_argument(
+        "--json",
+        dest="as_json",
+        action="store_true",
+        default=False,
+        help="Emit machine-readable JSON to stdout",
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_open = sub.add_parser("open", help="Open desktop UI with preloaded files")
     p_open.add_argument("files", nargs="*", help="Files to preload")
 
-    p_p2d = sub.add_parser("pdf2docx", help="Convert PDF to Word (.docx)")
+    p_inspect = sub.add_parser(
+        "inspect",
+        parents=[json_parent],
+        help="Inspect file type, size, page count, and encryption",
+    )
+    p_inspect.add_argument("files", nargs="+", help="Files to inspect")
+
+    p_p2d = sub.add_parser(
+        "pdf2docx",
+        parents=[json_parent],
+        help="Convert PDF to Word (.docx)",
+    )
     p_p2d.add_argument("file", help="Input PDF file")
     p_p2d.add_argument("--engine", choices=("fast", "word", "auto"), default="fast")
     p_p2d.add_argument("--out", help="Output directory")
 
-    p_d2p = sub.add_parser("docx2pdf", help="Convert Word (.docx/.doc) to PDF")
+    p_d2p = sub.add_parser(
+        "docx2pdf",
+        parents=[json_parent],
+        help="Convert Word (.docx/.doc) to PDF",
+    )
     p_d2p.add_argument("files", nargs="+", help="Input Word document(s)")
     p_d2p.add_argument("--out", help="Output directory")
 
-    p_merge = sub.add_parser("merge", help="Merge multiple PDFs in order")
+    p_merge = sub.add_parser(
+        "merge",
+        parents=[json_parent],
+        help="Merge multiple PDFs in order",
+    )
     p_merge.add_argument("files", nargs="+", help="Input PDF files (2+)")
     p_merge.add_argument("--out", help="Output PDF file path or directory")
 
-    p_split = sub.add_parser("split", help="Extract page range or burst PDF pages")
+    p_split = sub.add_parser(
+        "split",
+        parents=[json_parent],
+        help="Extract page range or burst PDF pages",
+    )
     p_split.add_argument("file", help="Input PDF file")
     grp = p_split.add_mutually_exclusive_group(required=True)
     grp.add_argument("--pages", help="Page range to extract (e.g. '1-3, 5')")
     grp.add_argument("--burst", action="store_true", help="Split every page into its own PDF")
     p_split.add_argument("--out", help="Output directory")
 
-    p_comp = sub.add_parser("compress", help="Compress a PDF file")
+    p_comp = sub.add_parser(
+        "compress",
+        parents=[json_parent],
+        help="Compress a PDF file",
+    )
     p_comp.add_argument("file", help="Input PDF file")
     p_comp.add_argument("--preset", choices=("light", "balanced", "max"), default="balanced")
     p_comp.add_argument("--out", help="Output directory")
 
-    p_rot = sub.add_parser("rotate", help="Rotate PDF pages clockwise")
+    p_rot = sub.add_parser(
+        "rotate",
+        parents=[json_parent],
+        help="Rotate PDF pages clockwise",
+    )
     p_rot.add_argument("file", help="Input PDF file")
     p_rot.add_argument("--angle", type=int, choices=(90, 180, 270), required=True)
     p_rot.add_argument("--pages", help="Optional page range (defaults to all pages)")
     p_rot.add_argument("--out", help="Output directory")
 
-    p_i2p = sub.add_parser("img2pdf", help="Combine images (PNG/JPG/WEBP) into a PDF")
+    p_i2p = sub.add_parser(
+        "img2pdf",
+        parents=[json_parent],
+        help="Combine images (PNG/JPG/WEBP) into a PDF",
+    )
     p_i2p.add_argument("files", nargs="+", help="Input image files")
     p_i2p.add_argument("--page-size", choices=("fit", "a4"), default="fit")
     p_i2p.add_argument("--out", help="Output PDF file path or directory")
 
-    p_p2i = sub.add_parser("pdf2img", help="Render PDF pages to PNG or JPG images")
+    p_p2i = sub.add_parser(
+        "pdf2img",
+        parents=[json_parent],
+        help="Render PDF pages to PNG or JPG images",
+    )
     p_p2i.add_argument("file", help="Input PDF file")
     p_p2i.add_argument("--format", dest="fmt", choices=("png", "jpg"), default="png")
     p_p2i.add_argument("--dpi", type=int, default=150)
     p_p2i.add_argument("--pages", help="Optional page range")
     p_p2i.add_argument("--out", help="Output directory")
 
-    sub.add_parser("install-menu", help="Register Windows Explorer right-click menu (HKCU)")
-    sub.add_parser("uninstall-menu", help="Remove Windows Explorer right-click menu (HKCU)")
+    sub.add_parser(
+        "install-menu",
+        parents=[json_parent],
+        help="Register Windows Explorer right-click menu (HKCU)",
+    )
+    sub.add_parser(
+        "uninstall-menu",
+        parents=[json_parent],
+        help="Remove Windows Explorer right-click menu (HKCU)",
+    )
 
     p_ctx = sub.add_parser("context", help="Internal runner for Explorer right-click actions")
     p_ctx.add_argument(
@@ -97,7 +167,21 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _print_result(result: JobResult) -> None:
+def _print_result(result: JobResult, *, as_json: bool) -> None:
+    if as_json:
+        _emit_json(
+            {
+                "ok": True,
+                "operation": result.operation.value,
+                "outputs": [str(p) for p in result.outputs],
+                "input_bytes": result.input_bytes,
+                "output_bytes": result.output_bytes,
+                "duration_ms": result.duration_ms,
+                "warnings": result.warnings,
+            }
+        )
+        return
+
     names = ", ".join(str(p) for p in result.outputs[:3])
     if len(result.outputs) > 3:
         names += f" (+{len(result.outputs) - 3} more)"
@@ -108,6 +192,25 @@ def _print_result(result: JobResult) -> None:
     )
     for warning in result.warnings:
         print(f"note: {warning}", file=sys.stderr)
+
+
+def _print_inspect(items: list[dict[str, Any]], *, as_json: bool) -> None:
+    if as_json:
+        _emit_json({"ok": True, "files": items})
+        return
+
+    for item in items:
+        if not item["exists"]:
+            print(f"{item['name']}: missing")
+            continue
+        parts = [item["kind"], _format_bytes(item["size_bytes"])]
+        if item["kind"] == "pdf":
+            if item["encrypted"]:
+                parts.append("encrypted")
+            elif item["page_count"] is not None:
+                count = item["page_count"]
+                parts.append(f"{count} {'page' if count == 1 else 'pages'}")
+        print(f"{item['name']}: {', '.join(parts)}")
 
 
 def _run_context_action(action: str, file_arg: str) -> int:
@@ -182,9 +285,26 @@ def _run_context_action(action: str, file_arg: str) -> int:
     return 0
 
 
+def _emit_error(
+    code: str,
+    message: str,
+    hint: str | None = None,
+    *,
+    as_json: bool,
+) -> int:
+    if as_json:
+        _emit_json({"ok": False, "code": code, "message": message, "hint": hint})
+    else:
+        print(f"error: {message}", file=sys.stderr)
+        if hint:
+            print(f"hint: {hint}", file=sys.stderr)
+    return 1
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+    as_json = bool(getattr(args, "as_json", False))
 
     if args.command == "open":
         from ream.ui.app import launch_ui
@@ -196,13 +316,23 @@ def main(argv: list[str] | None = None) -> int:
         return _run_context_action(args.action, args.file)
 
     try:
+        if args.command == "inspect":
+            items = [inspect_file(Path(f)) for f in args.files]
+            _print_inspect(items, as_json=as_json)
+            return 0
         if args.command == "install-menu":
             keys = install_context_menu()
-            print(f"Installed Windows Explorer context menu ({len(keys)} registry entries).")
+            if as_json:
+                _emit_json({"ok": True, "action": "install-menu", "entries": len(keys)})
+            else:
+                print(f"Installed Windows Explorer context menu ({len(keys)} registry entries).")
             return 0
         if args.command == "uninstall-menu":
             roots = uninstall_context_menu()
-            print(f"Removed Windows Explorer context menu ({len(roots)} file associations).")
+            if as_json:
+                _emit_json({"ok": True, "action": "uninstall-menu", "removed": len(roots)})
+            else:
+                print(f"Removed Windows Explorer context menu ({len(roots)} file associations).")
             return 0
 
         req: JobRequest
@@ -272,13 +402,9 @@ def main(argv: list[str] | None = None) -> int:
             return 2
 
         result = run_job(req)
-        _print_result(result)
+        _print_result(result, as_json=as_json)
         return 0
     except ReamError as exc:
-        print(f"error: {exc.message}", file=sys.stderr)
-        if exc.hint:
-            print(f"hint: {exc.hint}", file=sys.stderr)
-        return 1
+        return _emit_error(exc.code, exc.message, exc.hint, as_json=as_json)
     except Exception as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
+        return _emit_error("UNEXPECTED_ERROR", str(exc), as_json=as_json)

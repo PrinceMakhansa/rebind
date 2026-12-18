@@ -91,20 +91,26 @@ def _convert_with_soffice(src: Path, dst: Path) -> None:
 
 
 def _convert_pdf_with_pdf2docx(src: Path, dst: Path) -> None:
-    from pdf2docx import Converter
-
-    # Silence verbose pdf2docx info logging during normal runs
-    logging.getLogger("pdf2docx").setLevel(logging.ERROR)
-    converter = Converter(str(src))
+    root_logger = logging.getLogger()
+    prev_level = root_logger.level
+    root_logger.setLevel(logging.ERROR)
     try:
-        converter.convert(str(dst))
-    except Exception as exc:
-        raise ReamError(
-            "CONVERSION_FAILED",
-            f"Could not convert '{src.name}' to Word: {exc}",
-        ) from exc
+        from pdf2docx import Converter
+
+        root_logger.setLevel(logging.ERROR)
+        logging.getLogger("pdf2docx").setLevel(logging.ERROR)
+        converter = Converter(str(src))
+        try:
+            converter.convert(str(dst))
+        except Exception as exc:
+            raise ReamError(
+                "CONVERSION_FAILED",
+                f"Could not convert '{src.name}' to Word: {exc}",
+            ) from exc
+        finally:
+            converter.close()
     finally:
-        converter.close()
+        root_logger.setLevel(prev_level)
 
 
 def pdf_to_docx(

@@ -2,13 +2,14 @@
 
 A fast, local document conversion utility for Windows.
 
-No uploads or file size caps — trigger conversions from Windows File Explorer's right-click menu, a minimal desktop drop-zone window, or the command line.
+No uploads or file size caps — trigger conversions from Windows File Explorer's right-click menu, a minimal desktop drop-zone window, the command line, or directly from AI coding agents.
 
 ## Features
 
 - **PDF ↔ Word (`.docx`)** — Fast pure-Python conversion (`pdf2docx`) plus optional high-fidelity Microsoft Word COM mode. Word → PDF uses Microsoft Word COM natively with automatic LibreOffice (`soffice`) fallback.
 - **PDF utilities** — Merge (ordered), split (extract page ranges or burst every page), compress (`light`, `balanced`, `max`), and rotate (`90°`, `180°`, `270°`, full or partial page range).
 - **Images ↔ PDF** — Combine `PNG`, `JPG`, and `WEBP` (with EXIF auto-orientation and alpha flattening) into PDF (`fit` or `A4`), or render PDF pages to `PNG`/`JPG`.
+- **Agent-ready CLI** — Universal `--json` output and `ream inspect` metadata checks, plus a bundled `SKILL.md` so AI agents call `ream` directly instead of writing throwaway conversion scripts.
 - **Safe by default** — Source files are never modified. Outputs write atomically next to source files with automatic ` (2)` suffixing if a file already exists.
 
 ## Requirements
@@ -18,6 +19,16 @@ No uploads or file size caps — trigger conversions from Windows File Explorer'
 - For `.docx` → `.pdf`: Microsoft Word **or** LibreOffice (`soffice`) installed locally
 
 ## Installation
+
+### Global CLI (recommended for daily use & AI agents)
+
+```powershell
+uv tool install git+https://github.com/PrinceMakhansa/ream.git
+```
+
+Once installed, `ream` is available from any terminal or agent session.
+
+### From source (development)
 
 ```powershell
 git clone https://github.com/PrinceMakhansa/ream.git
@@ -30,7 +41,7 @@ uv sync
 ### Desktop Drop-Zone UI
 
 ```powershell
-uv run ream
+ream
 ```
 
 Drop one or more files onto the window (or click **Choose files**). Ream detects the file types and presents only the relevant actions.
@@ -40,13 +51,13 @@ Drop one or more files onto the window (or click **Choose files**). Ream detects
 Register per-user `HKCU` context menus (no Administrator / UAC prompt required):
 
 ```powershell
-uv run ream install-menu
+ream install-menu
 ```
 
 Remove them at any time:
 
 ```powershell
-uv run ream uninstall-menu
+ream uninstall-menu
 ```
 
 > **Windows 11 note:** Classic per-user registry submenus appear under **Show more options** (`Shift + Right-Click`). On Windows 10 they appear directly in the right-click menu.
@@ -55,24 +66,55 @@ Right-click menu actions run silently via `pythonw.exe` (no console window flash
 
 ### CLI
 
+Add `--json` before or after any subcommand for structured JSON output.
+
 ```powershell
+# Inspect page count, size, and encryption
+ream inspect report.pdf --json
+
 # PDF <-> Word
-uv run ream pdf2docx report.pdf [--engine fast|word|auto] [--out DIR]
-uv run ream docx2pdf proposal.docx [--out DIR]
+ream pdf2docx report.pdf [--engine fast|word|auto] [--out DIR]
+ream docx2pdf proposal.docx [--out DIR]
 
 # PDF utilities
-uv run ream merge a.pdf b.pdf c.pdf [--out combined.pdf]
-uv run ream split book.pdf --pages "1-3, 5, 8-end"
-uv run ream split book.pdf --burst
-uv run ream compress scan.pdf --preset balanced
-uv run ream rotate slides.pdf --angle 90 [--pages "2-4"]
+ream merge a.pdf b.pdf c.pdf [--out combined.pdf]
+ream split book.pdf --pages "1-3, 5, 8-end"
+ream split book.pdf --burst
+ream compress scan.pdf --preset balanced
+ream rotate slides.pdf --angle 90 [--pages "2-4"]
 
 # Images <-> PDF
-uv run ream img2pdf page1.png page2.webp --page-size a4
-uv run ream pdf2img deck.pdf --format png --dpi 150 [--pages "1-3"]
+ream img2pdf page1.png page2.webp --page-size a4
+ream pdf2img deck.pdf --format png --dpi 150 [--pages "1-3"]
 
 # Open desktop UI preloaded with files
-uv run ream open report.pdf
+ream open report.pdf
+```
+
+*(If running from a local clone without `uv tool install`, prefix commands with `uv run`.)*
+
+## For AI Agents
+
+This repository ships an Agent Skill at [`skills/ream/SKILL.md`](skills/ream/SKILL.md) compatible with Claude Code, Cursor, Codex, Antigravity, and OpenCode.
+
+Install the skill directly from GitHub:
+
+```bash
+npx skills add PrinceMakhansa/ream
+```
+
+With the skill installed and `ream` on `PATH`, agents automatically inspect and convert documents via `ream <command> --json` instead of writing ad-hoc Python scripts:
+
+```json
+{
+  "ok": true,
+  "operation": "compress",
+  "outputs": ["D:\\docs\\scan_compressed.pdf"],
+  "input_bytes": 4200000,
+  "output_bytes": 890000,
+  "duration_ms": 310,
+  "warnings": []
+}
 ```
 
 ## Configuration
