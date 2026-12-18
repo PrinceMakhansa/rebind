@@ -6,8 +6,8 @@ from typing import Any
 
 import pymupdf
 
-from ream.core import docx_ops, image_ops, pdf_ops
-from ream.core.models import JobRequest, JobResult, Operation, ProgressCallback, ReamError
+from rebind.core import docx_ops, image_ops, pdf_ops
+from rebind.core.models import JobRequest, JobResult, Operation, ProgressCallback, RebindError
 
 PDF_EXTS = {".pdf"}
 DOCX_EXTS = {".docx", ".doc"}
@@ -64,19 +64,19 @@ def inspect_file(path: Path) -> dict[str, Any]:
 
 def _validate_inputs(request: JobRequest) -> list[Path]:
     if not request.inputs:
-        raise ReamError("INVALID_INPUT", "At least one input file is required.")
+        raise RebindError("INVALID_INPUT", "At least one input file is required.")
 
     allowed = _ALLOWED_EXTS[request.operation]
     resolved: list[Path] = []
     for raw_path in request.inputs:
         path = Path(raw_path)
         if not path.exists() or not path.is_file():
-            raise ReamError("INVALID_INPUT", f"File not found: '{path}'.")
+            raise RebindError("INVALID_INPUT", f"File not found: '{path}'.")
         if path.stat().st_size == 0:
-            raise ReamError("INVALID_INPUT", f"File is empty (0 bytes): '{path.name}'.")
+            raise RebindError("INVALID_INPUT", f"File is empty (0 bytes): '{path.name}'.")
         if path.suffix.lower() not in allowed:
             expected = ", ".join(sorted(allowed))
-            raise ReamError(
+            raise RebindError(
                 "INVALID_INPUT",
                 f"'{path.name}' is not supported for {request.operation.value}.",
                 hint=f"Expected file type: {expected}.",
@@ -94,7 +94,7 @@ def run_job(
     try:
         output_dir.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
-        raise ReamError(
+        raise RebindError(
             "INVALID_OUTPUT",
             f"Could not create output directory '{output_dir}': {exc}",
         ) from exc
@@ -166,7 +166,7 @@ def run_job(
                 progress=progress,
             )
         case _:
-            raise ReamError("INVALID_OPTION", f"Unknown operation: '{request.operation}'.")
+            raise RebindError("INVALID_OPTION", f"Unknown operation: '{request.operation}'.")
 
     duration_ms = int((time.perf_counter() - started) * 1000)
     output_bytes = sum(p.stat().st_size for p in outputs if p.is_file())

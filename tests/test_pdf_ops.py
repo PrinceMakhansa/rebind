@@ -6,8 +6,8 @@ from pathlib import Path
 import pymupdf
 import pytest
 
-from ream.core.models import ReamError
-from ream.core.pdf_ops import compress_pdf, merge_pdfs, rotate_pdf, split_pdf
+from rebind.core.models import RebindError
+from rebind.core.pdf_ops import compress_pdf, merge_pdfs, rotate_pdf, split_pdf
 
 
 def test_merge_pdfs_order_and_page_count(
@@ -31,7 +31,7 @@ def test_merge_requires_at_least_two_files(
     tmp_path: Path, make_pdf: Callable[..., Path]
 ) -> None:
     p1 = make_pdf("only.pdf", pages=1)
-    with pytest.raises(ReamError) as exc:
+    with pytest.raises(RebindError) as exc:
         merge_pdfs([p1], tmp_path)
     assert exc.value.code == "INVALID_INPUT"
 
@@ -103,7 +103,7 @@ def test_rotate_all_and_subset(tmp_path: Path, make_pdf: Callable[..., Path]) ->
         assert doc[1].rotation == 90
         assert doc[2].rotation == 0
 
-    with pytest.raises(ReamError) as exc:
+    with pytest.raises(RebindError) as exc:
         rotate_pdf(src, tmp_path, angle=45)
     assert exc.value.code == "INVALID_OPTION"
 
@@ -145,7 +145,7 @@ def test_encrypted_pdf_rejected_across_ops(
         lambda: compress_pdf(locked, tmp_path, preset="balanced"),
         lambda: rotate_pdf(locked, tmp_path, angle=90),
     ):
-        with pytest.raises(ReamError) as exc:
+        with pytest.raises(RebindError) as exc:
             fn()
         assert exc.value.code == "PDF_ENCRYPTED"
 

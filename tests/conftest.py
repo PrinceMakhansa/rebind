@@ -18,7 +18,7 @@ def make_pdf(tmp_path: Path) -> Callable[..., Path]:
         pages: int = 3,
         encrypted: bool = False,
         with_large_image: bool = False,
-        text_prefix: str = "Ream Page",
+        text_prefix: str = "Rebind Page",
     ) -> Path:
         path = tmp_path / name
         doc = pymupdf.open()
@@ -78,7 +78,7 @@ def make_image(tmp_path: Path) -> Callable[..., Path]:
 
 @pytest.fixture
 def make_docx(tmp_path: Path) -> Callable[..., Path]:
-    def _factory(name: str = "sample.docx", text: str = "Hello from Ream") -> Path:
+    def _factory(name: str = "sample.docx", text: str = "Hello from Rebind") -> Path:
         path = tmp_path / name
         content_types = (
             '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'

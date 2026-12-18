@@ -569,16 +569,16 @@
   }
 
   // Callbacks pushed from Python worker
-  window.__reamAddFiles = (paths) => {
+  window.__rebindAddFiles = (paths) => {
     addPaths(paths);
   };
 
-  window.__reamProgress = (pct, label) => {
+  window.__rebindProgress = (pct, label) => {
     $("progress-fill").style.width = `${Math.round((pct || 0) * 100)}%`;
     $("status-text").textContent = label || "";
   };
 
-  window.__reamDone = (result) => {
+  window.__rebindDone = (result) => {
     setBusy(false, "");
     state.lastResult = result;
     const outs = result.outputs || [];
@@ -608,7 +608,7 @@
     $("result-panel").classList.remove("hidden");
   };
 
-  window.__reamError = (err) => {
+  window.__rebindError = (err) => {
     setBusy(false, "");
     showError(err.message, err.hint);
   };

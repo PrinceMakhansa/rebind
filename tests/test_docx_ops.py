@@ -8,15 +8,15 @@ from typing import Any
 import pymupdf
 import pytest
 
-from ream.core import docx_ops
-from ream.core.models import ReamError
-from ream.windows import word_com
+from rebind.core import docx_ops
+from rebind.core.models import RebindError
+from rebind.windows import word_com
 
 
 def test_pdf_to_docx_fast_produces_valid_docx(
     tmp_path: Path, make_pdf: Callable[..., Path]
 ) -> None:
-    src = make_pdf("memo.pdf", pages=1, text_prefix="Hello Ream")
+    src = make_pdf("memo.pdf", pages=1, text_prefix="Hello Rebind")
     outputs, warnings = docx_ops.pdf_to_docx(src, tmp_path, engine="fast")
     assert warnings == []
     assert len(outputs) == 1
@@ -24,14 +24,14 @@ def test_pdf_to_docx_fast_produces_valid_docx(
 
     with zipfile.ZipFile(outputs[0]) as zf:
         xml = zf.read("word/document.xml").decode("utf-8")
-        assert "Hello Ream" in xml
+        assert "Hello Rebind" in xml
 
 
 def test_pdf_to_docx_encrypted_raises(
     tmp_path: Path, make_pdf: Callable[..., Path]
 ) -> None:
     locked = make_pdf("locked.pdf", pages=1, encrypted=True)
-    with pytest.raises(ReamError) as exc:
+    with pytest.raises(RebindError) as exc:
         docx_ops.pdf_to_docx(locked, tmp_path, engine="fast")
     assert exc.value.code == "PDF_ENCRYPTED"
 
@@ -44,7 +44,7 @@ def test_pdf_to_docx_word_unavailable_and_auto_fallback(
     src = make_pdf("fallback.pdf", pages=1, text_prefix="Auto Engine")
     monkeypatch.setattr(docx_ops.word_com, "is_word_available", lambda: False)
 
-    with pytest.raises(ReamError) as exc:
+    with pytest.raises(RebindError) as exc:
         docx_ops.pdf_to_docx(src, tmp_path, engine="word")
     assert exc.value.code == "ENGINE_UNAVAILABLE"
 
@@ -62,7 +62,7 @@ def test_pdf_to_docx_auto_falls_back_when_word_raises_at_runtime(
     monkeypatch.setattr(docx_ops.word_com, "is_word_available", lambda: True)
 
     def _boom(s: Path, d: Path) -> None:
-        raise ReamError("WORD_COM_ERROR", "Unactivated Word")
+        raise RebindError("WORD_COM_ERROR", "Unactivated Word")
 
     monkeypatch.setattr(docx_ops.word_com, "pdf_to_docx_word", _boom)
 
@@ -193,7 +193,7 @@ def test_docx_to_pdf_falls_back_to_soffice_when_word_fails(
     monkeypatch.setattr(docx_ops.word_com, "is_word_available", lambda: True)
 
     def _boom(s: Path, d: Path) -> None:
-        raise ReamError("WORD_COM_ERROR", "Simulated Word COM failure.")
+        raise RebindError("WORD_COM_ERROR", "Simulated Word COM failure.")
 
     def _fake_soffice(s: Path, d: Path) -> None:
         d.write_bytes(sample_pdf.read_bytes())
@@ -210,7 +210,7 @@ def test_docx_to_pdf_falls_back_to_soffice_when_word_fails(
     # When neither Word nor LibreOffice is available -> ENGINE_UNAVAILABLE
     monkeypatch.setattr(docx_ops.word_com, "is_word_available", lambda: False)
     monkeypatch.setattr(docx_ops, "find_soffice", lambda: None)
-    with pytest.raises(ReamError) as exc:
+    with pytest.raises(RebindError) as exc:
         docx_ops.docx_to_pdf([src], tmp_path)
     assert exc.value.code == "ENGINE_UNAVAILABLE"
 
@@ -265,7 +265,7 @@ def test_word_com_always_closes_isolated_instance_on_error(
     )
 
     src = make_docx("broken.docx")
-    with pytest.raises(ReamError) as exc:
+    with pytest.raises(RebindError) as exc:
         word_com.docx_to_pdf_word(src, tmp_path / "broken.pdf")
     assert exc.value.code == "WORD_COM_ERROR"
     assert events == ["CoInitialize", "docs.Open", "doc.Close(0)", "app.Quit(0)", "CoUninitialize"]

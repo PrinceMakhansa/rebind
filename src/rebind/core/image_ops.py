@@ -7,10 +7,10 @@ from typing import Literal
 import pymupdf
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from ream.core.models import ProgressCallback, ReamError
-from ream.core.naming import atomic_output, unique_dir, unique_path
-from ream.core.pdf_ops import open_pdf
-from ream.core.ranges import parse_page_ranges
+from rebind.core.models import ProgressCallback, RebindError
+from rebind.core.naming import atomic_output, unique_dir, unique_path
+from rebind.core.pdf_ops import open_pdf
+from rebind.core.ranges import parse_page_ranges
 
 PageSize = Literal["fit", "a4"]
 ImageFormat = Literal["png", "jpg"]
@@ -56,7 +56,7 @@ def _normalize_image(path: Path) -> tuple[bytes, int, int, float, float]:
         ValueError,
         EOFError,
     ) as exc:
-        raise ReamError(
+        raise RebindError(
             "INVALID_INPUT",
             f"Could not read '{path.name}' as a supported image.",
         ) from exc
@@ -70,9 +70,9 @@ def images_to_pdf(
     progress: ProgressCallback | None = None,
 ) -> tuple[list[Path], list[str]]:
     if not inputs:
-        raise ReamError("INVALID_INPUT", "At least one image file is required.")
+        raise RebindError("INVALID_INPUT", "At least one image file is required.")
     if page_size not in ("fit", "a4"):
-        raise ReamError("INVALID_OPTION", f"Unsupported page size: '{page_size}'.")
+        raise RebindError("INVALID_OPTION", f"Unsupported page size: '{page_size}'.")
 
     if output_path is not None:
         target = unique_path(output_path.parent, output_path.stem, output_path.suffix or ".pdf")
@@ -127,9 +127,9 @@ def pdf_to_images(
     progress: ProgressCallback | None = None,
 ) -> tuple[list[Path], list[str]]:
     if fmt not in ("png", "jpg"):
-        raise ReamError("INVALID_OPTION", f"Unsupported image format: '{fmt}'.")
+        raise RebindError("INVALID_OPTION", f"Unsupported image format: '{fmt}'.")
     if not (72 <= dpi <= 600):
-        raise ReamError("INVALID_OPTION", f"DPI must be between 72 and 600 (got {dpi}).")
+        raise RebindError("INVALID_OPTION", f"DPI must be between 72 and 600 (got {dpi}).")
 
     doc = open_pdf(src)
     try:

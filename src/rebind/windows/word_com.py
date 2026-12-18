@@ -6,7 +6,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, TypeVar
 
-from ream.core.models import ReamError
+from rebind.core.models import RebindError
 
 WD_FORMAT_DOCX = 16
 WD_EXPORT_FORMAT_PDF = 17
@@ -18,7 +18,7 @@ _T = TypeVar("_T")
 
 def _load_com_modules() -> tuple[Any, Any]:
     if sys.platform != "win32":
-        raise ReamError(
+        raise RebindError(
             "ENGINE_UNAVAILABLE",
             "Microsoft Word COM automation is only available on Windows.",
         )
@@ -26,10 +26,10 @@ def _load_com_modules() -> tuple[Any, Any]:
         import pythoncom  # type: ignore[import-untyped]
         import win32com.client  # type: ignore[import-untyped]
     except ImportError as exc:
-        raise ReamError(
+        raise RebindError(
             "ENGINE_UNAVAILABLE",
             "pywin32 is not installed.",
-            hint="Reinstall ream with Windows dependencies.",
+            hint="Reinstall rebind with Windows dependencies.",
         ) from exc
     return pythoncom, win32com.client
 
@@ -48,7 +48,7 @@ def is_word_available() -> bool:
 
     try:
         _load_com_modules()
-    except ReamError:
+    except RebindError:
         return False
     return True
 
@@ -67,10 +67,10 @@ def run_with_word_app(fn: Callable[[Any], _T]) -> _T:
         except Exception:
             pass
         return fn(app)
-    except ReamError:
+    except RebindError:
         raise
     except Exception as exc:
-        raise ReamError(
+        raise RebindError(
             "WORD_COM_ERROR",
             f"Microsoft Word failed: {exc}",
             hint="Ensure Microsoft Word is activated and not blocked by a modal dialog.",
@@ -103,7 +103,7 @@ def export_doc_to_pdf(app: Any, src: Path, dst: Path) -> None:
         )
         doc.ExportAsFixedFormat(dst_abs, WD_EXPORT_FORMAT_PDF)
     except Exception as exc:
-        raise ReamError(
+        raise RebindError(
             "WORD_COM_ERROR",
             f"Microsoft Word could not export '{src.name}' to PDF: {exc}",
         ) from exc
@@ -137,7 +137,7 @@ def pdf_to_docx_word(src: Path, dst: Path) -> None:
             )
             doc.SaveAs2(dst_abs, FileFormat=WD_FORMAT_DOCX)
         except Exception as exc:
-            raise ReamError(
+            raise RebindError(
                 "WORD_COM_ERROR",
                 f"Microsoft Word could not convert '{src.name}' to DOCX: {exc}",
             ) from exc

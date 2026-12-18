@@ -6,12 +6,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from ream import __version__
-from ream.config import load_config
-from ream.core.dispatcher import inspect_file, run_job
-from ream.core.models import JobRequest, JobResult, Operation, ReamError
-from ream.windows.notify import send_toast
-from ream.windows.registry import install_context_menu, uninstall_context_menu
+from rebind import __version__
+from rebind.config import load_config
+from rebind.core.dispatcher import inspect_file, run_job
+from rebind.core.models import JobRequest, JobResult, Operation, RebindError
+from rebind.windows.notify import send_toast
+from rebind.windows.registry import install_context_menu, uninstall_context_menu
 
 
 def _format_bytes(size: int) -> str:
@@ -48,10 +48,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
 
     parser = argparse.ArgumentParser(
-        prog="ream",
+        prog="rebind",
         description="Local document conversion utility.",
     )
-    parser.add_argument("--version", action="version", version=f"ream {__version__}")
+    parser.add_argument("--version", action="version", version=f"rebind {__version__}")
     parser.add_argument(
         "--json",
         dest="as_json",
@@ -260,17 +260,17 @@ def _run_context_action(action: str, file_arg: str) -> int:
             options={"page_size": "fit"},
         )
     else:
-        send_toast("Ream failed", f"Unknown action: {action}")
+        send_toast("Rebind failed", f"Unknown action: {action}")
         return 1
 
     try:
         res = run_job(req)
-    except ReamError as exc:
-        send_toast("Ream failed", exc.message)
+    except RebindError as exc:
+        send_toast("Rebind failed", exc.message)
         print(f"error: {exc.message}", file=sys.stderr)
         return 1
     except Exception as exc:
-        send_toast("Ream failed", str(exc))
+        send_toast("Rebind failed", str(exc))
         print(f"error: {exc}", file=sys.stderr)
         return 1
 
@@ -281,7 +281,7 @@ def _run_context_action(action: str, file_arg: str) -> int:
         summary = f"Saved {res.outputs[0].name} ({_format_bytes(res.output_bytes)}, {secs:.1f}s)"
     else:
         summary = f"Saved {len(res.outputs)} files in {res.outputs[0].parent.name} ({secs:.1f}s)"
-    send_toast("Ream done", summary)
+    send_toast("Rebind done", summary)
     return 0
 
 
@@ -307,7 +307,7 @@ def main(argv: list[str] | None = None) -> int:
     as_json = bool(getattr(args, "as_json", False))
 
     if args.command == "open":
-        from ream.ui.app import launch_ui
+        from rebind.ui.app import launch_ui
 
         launch_ui([Path(f) for f in args.files])
         return 0
@@ -404,7 +404,7 @@ def main(argv: list[str] | None = None) -> int:
         result = run_job(req)
         _print_result(result, as_json=as_json)
         return 0
-    except ReamError as exc:
+    except RebindError as exc:
         return _emit_error(exc.code, exc.message, exc.hint, as_json=as_json)
     except Exception as exc:
         return _emit_error("UNEXPECTED_ERROR", str(exc), as_json=as_json)

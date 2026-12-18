@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-from ream.core.models import ReamError
+from rebind.core.models import RebindError
 
 MENU_EXTENSIONS: tuple[str, ...] = (
     ".pdf",
@@ -21,17 +21,17 @@ _PDF_ACTIONS: tuple[tuple[str, str, str], ...] = (
     ("02_compress", "Compress PDF", "context compress"),
     ("03_pdf2img", "Export Pages as PNG", "context pdf2img"),
     ("04_rotate90", "Rotate 90° Clockwise", "context rotate90"),
-    ("05_open", "Open in Ream...", "open"),
+    ("05_open", "Open in Rebind...", "open"),
 )
 
 _DOCX_ACTIONS: tuple[tuple[str, str, str], ...] = (
     ("01_docx2pdf", "Convert to PDF", "context docx2pdf"),
-    ("02_open", "Open in Ream...", "open"),
+    ("02_open", "Open in Rebind...", "open"),
 )
 
 _IMAGE_ACTIONS: tuple[tuple[str, str, str], ...] = (
     ("01_img2pdf", "Convert to PDF", "context img2pdf"),
-    ("02_open", "Open in Ream...", "open"),
+    ("02_open", "Open in Rebind...", "open"),
 )
 
 
@@ -57,16 +57,16 @@ def build_menu_spec(pythonw_exe: Path) -> dict[str, dict[str, str]]:
     exe_str = str(pythonw_exe)
 
     for ext in MENU_EXTENSIONS:
-        root = rf"Software\Classes\SystemFileAssociations\{ext}\shell\Ream"
+        root = rf"Software\Classes\SystemFileAssociations\{ext}\shell\Rebind"
         spec[root] = {
-            "MUIVerb": "Ream",
+            "MUIVerb": "Rebind",
             "SubCommands": "",
         }
         for verb_id, label, sub_args in _actions_for_ext(ext):
             verb_key = rf"{root}\shell\{verb_id}"
             spec[verb_key] = {"MUIVerb": label}
             spec[rf"{verb_key}\command"] = {
-                "": f'"{exe_str}" -m ream {sub_args} "%1"',
+                "": f'"{exe_str}" -m rebind {sub_args} "%1"',
             }
     return spec
 
@@ -94,7 +94,7 @@ def _delete_tree(winreg_mod: object, root_hive: int, subkey: str) -> None:
 def install_context_menu(pythonw_exe: Path | None = None) -> list[str]:
     """Register per-user HKCU Explorer context menus (no Admin/UAC required)."""
     if sys.platform != "win32":
-        raise ReamError("UNSUPPORTED_OS", "Explorer context menu is only available on Windows.")
+        raise RebindError("UNSUPPORTED_OS", "Explorer context menu is only available on Windows.")
     import winreg
 
     spec = build_menu_spec(resolve_pythonw(pythonw_exe))
@@ -110,26 +110,26 @@ def install_context_menu(pythonw_exe: Path | None = None) -> list[str]:
 
 
 def uninstall_context_menu() -> list[str]:
-    """Remove all Ream HKCU Explorer context menu entries cleanly."""
+    """Remove all Rebind HKCU Explorer context menu entries cleanly."""
     if sys.platform != "win32":
-        raise ReamError("UNSUPPORTED_OS", "Explorer context menu is only available on Windows.")
+        raise RebindError("UNSUPPORTED_OS", "Explorer context menu is only available on Windows.")
     import winreg
 
     removed: list[str] = []
     for ext in MENU_EXTENSIONS:
-        root = rf"Software\Classes\SystemFileAssociations\{ext}\shell\Ream"
+        root = rf"Software\Classes\SystemFileAssociations\{ext}\shell\Rebind"
         _delete_tree(winreg, winreg.HKEY_CURRENT_USER, root)
         removed.append(root)
     return removed
 
 
 def is_menu_installed() -> bool:
-    """Return True if Ream's HKCU context menu is currently registered."""
+    """Return True if Rebind's HKCU context menu is currently registered."""
     if sys.platform != "win32":
         return False
     import winreg
 
-    probe = r"Software\Classes\SystemFileAssociations\.pdf\shell\Ream"
+    probe = r"Software\Classes\SystemFileAssociations\.pdf\shell\Rebind"
     try:
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, probe):
             return True

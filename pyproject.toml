@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "ream"
+name = "rebind"
 version = "0.1.0"
 description = "Local document conversion utility for Windows"
 readme = "README.md"
@@ -18,15 +18,15 @@ dependencies = [
 ]
 
 [project.scripts]
-ream = "ream.__main__:main"
+rebind = "rebind.__main__:main"
 
 [project.gui-scripts]
-ream-ui = "ream.ui.app:launch_ui"
+rebind-ui = "rebind.ui.app:launch_ui"
 
 [project.urls]
-Homepage = "https://github.com/PrinceMakhansa/ream"
-Repository = "https://github.com/PrinceMakhansa/ream"
-Issues = "https://github.com/PrinceMakhansa/ream/issues"
+Homepage = "https://github.com/PrinceMakhansa/rebind"
+Repository = "https://github.com/PrinceMakhansa/rebind"
+Issues = "https://github.com/PrinceMakhansa/rebind/issues"
 
 [dependency-groups]
 dev = [
@@ -35,7 +35,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/ream"]
+packages = ["src/rebind"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

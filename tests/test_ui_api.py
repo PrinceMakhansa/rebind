@@ -5,7 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from ream.ui.app import ReamAPI
+from rebind.ui.app import RebindAPI
 
 
 def test_inspect_files_suggests_operations(
@@ -14,7 +14,7 @@ def test_inspect_files_suggests_operations(
     make_docx: Callable[..., Path],
     make_image: Callable[..., Path],
 ) -> None:
-    api = ReamAPI(config_path=tmp_path / "config.json")
+    api = RebindAPI(config_path=tmp_path / "config.json")
     p1 = make_pdf("one.pdf", pages=3)
     p2 = make_pdf("two.pdf", pages=2)
     doc = make_docx("memo.docx")
@@ -46,7 +46,7 @@ def test_execute_job_sync_and_settings_roundtrip(
     make_pdf: Callable[..., Path],
 ) -> None:
     cfg_path = tmp_path / "config.json"
-    api = ReamAPI(config_path=cfg_path)
+    api = RebindAPI(config_path=cfg_path)
 
     settings = api.get_settings()
     assert settings["pdf_to_docx_engine"] == "fast"
@@ -89,6 +89,6 @@ def test_reveal_in_explorer_passes_separate_select_arg_for_spaced_paths(
     called: list[list[str]] = []
 
     monkeypatch.setattr(subprocess, "Popen", lambda args, **kw: called.append(list(args)))
-    api = ReamAPI(config_path=tmp_path / "config.json")
+    api = RebindAPI(config_path=tmp_path / "config.json")
     assert api.reveal_in_explorer(str(spaced)) is True
     assert called[0] == ["explorer.exe", "/select,", str(spaced.resolve())]

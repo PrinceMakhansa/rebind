@@ -8,16 +8,16 @@ import threading
 from pathlib import Path
 from typing import Any
 
-from ream import __version__
-from ream.config import ReamConfig, load_config, save_config
-from ream.core.dispatcher import inspect_file, run_job
-from ream.core.models import JobRequest, Operation, ProgressCallback, ReamError
-from ream.windows.registry import (
+from rebind import __version__
+from rebind.config import RebindConfig, load_config, save_config
+from rebind.core.dispatcher import inspect_file, run_job
+from rebind.core.models import JobRequest, Operation, ProgressCallback, RebindError
+from rebind.windows.registry import (
     install_context_menu,
     is_menu_installed,
     uninstall_context_menu,
 )
-from ream.windows.word_com import is_word_available
+from rebind.windows.word_com import is_word_available
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
 
@@ -44,7 +44,7 @@ def _suggest_mode(files: list[dict[str, Any]]) -> tuple[str, list[str]]:
     return "unsupported", []
 
 
-class ReamAPI:
+class RebindAPI:
     """JS-accessible Python bridge for the pywebview desktop window."""
 
     def __init__(
@@ -140,7 +140,7 @@ class ReamAPI:
         )
         valid_dir = custom_dir if isinstance(custom_dir, str) and custom_dir.strip() else None
 
-        updated = ReamConfig(
+        updated = RebindConfig(
             pdf_to_docx_engine=valid_engine,
             output_mode=valid_mode,
             custom_output_dir=valid_dir,
@@ -155,7 +155,7 @@ class ReamAPI:
             else:
                 uninstall_context_menu()
             return {"ok": True, "menu_installed": is_menu_installed()}
-        except ReamError as exc:
+        except RebindError as exc:
             return {"ok": False, "error": exc.message, "menu_installed": is_menu_installed()}
         except Exception as exc:
             return {"ok": False, "error": str(exc), "menu_installed": is_menu_installed()}
@@ -189,7 +189,7 @@ class ReamAPI:
         )
         try:
             res = run_job(request, progress=progress)
-        except ReamError as exc:
+        except RebindError as exc:
             return {
                 "ok": False,
                 "code": exc.code,
@@ -232,12 +232,12 @@ class ReamAPI:
             try:
                 result = self.execute_job_sync(
                     payload,
-                    progress=lambda pct, label: _push("__reamProgress", pct, label),
+                    progress=lambda pct, label: _push("__rebindProgress", pct, label),
                 )
                 if result.get("ok"):
-                    _push("__reamDone", result)
+                    _push("__rebindDone", result)
                 else:
-                    _push("__reamError", result)
+                    _push("__rebindError", result)
             finally:
                 self._job_lock.release()
 
@@ -285,7 +285,7 @@ def _bind_native_drop(window: Any) -> None:
         ]
         if paths:
             payload = json.dumps(paths)
-            window.evaluate_js(f"window.__reamAddFiles && window.__reamAddFiles({payload})")
+            window.evaluate_js(f"window.__rebindAddFiles && window.__rebindAddFiles({payload})")
 
     try:
         window.dom.document.events.drop += _on_drop
@@ -296,10 +296,10 @@ def _bind_native_drop(window: Any) -> None:
 def launch_ui(initial_files: list[Path] | None = None) -> None:
     import webview
 
-    api = ReamAPI(initial_files=initial_files)
+    api = RebindAPI(initial_files=initial_files)
     index_url = (ASSETS_DIR / "index.html").as_uri()
     window = webview.create_window(
-        "Ream",
+        "Rebind",
         url=index_url,
         js_api=api,
         width=760,

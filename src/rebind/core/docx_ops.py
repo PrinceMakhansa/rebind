@@ -9,10 +9,10 @@ from pathlib import Path
 from typing import Literal
 from uuid import uuid4
 
-from ream.core.models import ProgressCallback, ReamError
-from ream.core.naming import atomic_output, unique_path
-from ream.core.pdf_ops import open_pdf
-from ream.windows import word_com
+from rebind.core.models import ProgressCallback, RebindError
+from rebind.core.naming import atomic_output, unique_path
+from rebind.core.pdf_ops import open_pdf
+from rebind.windows import word_com
 
 PdfToDocxEngine = Literal["fast", "word", "auto"]
 
@@ -40,12 +40,12 @@ def find_soffice() -> Path | None:
 def _convert_with_soffice(src: Path, dst: Path) -> None:
     soffice = find_soffice()
     if soffice is None:
-        raise ReamError(
+        raise RebindError(
             "ENGINE_UNAVAILABLE",
             "LibreOffice is not installed.",
         )
     creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    with tempfile.TemporaryDirectory(prefix="ream_soffice_") as tmp_dir:
+    with tempfile.TemporaryDirectory(prefix="rebind_soffice_") as tmp_dir:
         try:
             proc = subprocess.run(
                 [
@@ -64,19 +64,19 @@ def _convert_with_soffice(src: Path, dst: Path) -> None:
                 check=False,
             )
         except subprocess.TimeoutExpired as exc:
-            raise ReamError(
+            raise RebindError(
                 "CONVERSION_FAILED",
                 f"LibreOffice timed out converting '{src.name}' to PDF.",
             ) from exc
         except OSError as exc:
-            raise ReamError(
+            raise RebindError(
                 "CONVERSION_FAILED",
                 f"Could not launch LibreOffice for '{src.name}': {exc}",
             ) from exc
         produced = Path(tmp_dir) / f"{src.stem}.pdf"
         if proc.returncode != 0 or not produced.is_file():
             detail = (proc.stderr or proc.stdout or "").strip()
-            raise ReamError(
+            raise RebindError(
                 "CONVERSION_FAILED",
                 f"LibreOffice failed to convert '{src.name}' to PDF.",
                 hint=detail or None,
@@ -84,7 +84,7 @@ def _convert_with_soffice(src: Path, dst: Path) -> None:
         try:
             shutil.copyfile(produced, dst)
         except OSError as exc:
-            raise ReamError(
+            raise RebindError(
                 "CONVERSION_FAILED",
                 f"Could not write converted PDF for '{src.name}': {exc}",
             ) from exc
@@ -103,7 +103,7 @@ def _convert_pdf_with_pdf2docx(src: Path, dst: Path) -> None:
         try:
             converter.convert(str(dst))
         except Exception as exc:
-            raise ReamError(
+            raise RebindError(
                 "CONVERSION_FAILED",
                 f"Could not convert '{src.name}' to Word: {exc}",
             ) from exc
@@ -120,7 +120,7 @@ def pdf_to_docx(
     progress: ProgressCallback | None = None,
 ) -> tuple[list[Path], list[str]]:
     if engine not in ("fast", "word", "auto"):
-        raise ReamError("INVALID_OPTION", f"Unsupported PDF-to-DOCX engine: '{engine}'.")
+        raise RebindError("INVALID_OPTION", f"Unsupported PDF-to-DOCX engine: '{engine}'.")
 
     # Validate readable, unencrypted PDF upfront
     doc = open_pdf(src)
@@ -132,7 +132,7 @@ def pdf_to_docx(
     use_word = False
     if engine == "word":
         if not word_com.is_word_available():
-            raise ReamError(
+            raise RebindError(
                 "ENGINE_UNAVAILABLE",
                 "Microsoft Word is not available on this machine.",
                 hint="Switch to the 'fast' (pdf2docx) engine in Settings.",
@@ -154,7 +154,7 @@ def pdf_to_docx(
             os.replace(staging, target)
             _report(progress, 1.0, "Done")
             return [target], warnings
-        except ReamError:
+        except RebindError:
             staging.unlink(missing_ok=True)
             if engine == "auto":
                 warnings.append("Microsoft Word failed; fell back to fast pdf2docx engine.")
@@ -177,7 +177,7 @@ def docx_to_pdf(
     progress: ProgressCallback | None = None,
 ) -> tuple[list[Path], list[str]]:
     if not inputs:
-        raise ReamError("INVALID_INPUT", "At least one Word document is required.")
+        raise RebindError("INVALID_INPUT", "At least one Word document is required.")
 
     outputs: list[Path] = []
     warnings: list[str] = []
@@ -186,7 +186,7 @@ def docx_to_pdf(
 
     # Reuse a single isolated Word COM instance across multi-file batches
     word_available = word_com.is_word_available()
-    failed_for_soffice: list[tuple[int, Path, ReamError]] = []
+    failed_for_soffice: list[tuple[int, Path, RebindError]] = []
 
     if word_available and len(inputs) > 1:
         staged: list[tuple[Path, Path]] = []
@@ -201,12 +201,12 @@ def docx_to_pdf(
                         word_com.export_doc_to_pdf(app, src, staging)
                         os.replace(staging, target)
                         outputs.append(target)
-                    except ReamError as exc:
+                    except RebindError as exc:
                         staging.unlink(missing_ok=True)
                         failed_for_soffice.append((idx, src, exc))
 
             word_com.run_with_word_app(_batch)
-        except ReamError as exc:
+        except RebindError as exc:
             for staging, _ in staged:
                 staging.unlink(missing_ok=True)
             failed_for_soffice = [(i, p, exc) for i, p in enumerate(inputs)]
@@ -223,13 +223,13 @@ def docx_to_pdf(
         staging = target.with_name(f".{target.stem}.{uuid4().hex[:8]}.pdf")
 
         word_ok = False
-        word_err: ReamError | None = None
+        word_err: RebindError | None = None
         try:
             if word_available:
                 try:
                     word_com.docx_to_pdf_word(src, staging)
                     word_ok = True
-                except ReamError as exc:
+                except RebindError as exc:
                     word_err = exc
 
             if word_ok:
@@ -251,7 +251,7 @@ def _convert_single_docx_with_fallback(
     output_dir: Path,
     outputs: list[Path],
     warnings: list[str],
-    word_err: ReamError | None,
+    word_err: RebindError | None,
 ) -> None:
     if find_soffice() is not None:
         target = unique_path(output_dir, src.stem, ".pdf")
@@ -268,7 +268,7 @@ def _convert_single_docx_with_fallback(
     elif word_err is not None:
         raise word_err
     else:
-        raise ReamError(
+        raise RebindError(
             "ENGINE_UNAVAILABLE",
             "Microsoft Word or LibreOffice is required to convert Word files to PDF.",
             hint="Install Microsoft Word or LibreOffice.",

@@ -7,8 +7,8 @@ import pymupdf
 import pytest
 from PIL import Image
 
-from ream.core.image_ops import images_to_pdf, pdf_to_images
-from ream.core.models import ReamError
+from rebind.core.image_ops import images_to_pdf, pdf_to_images
+from rebind.core.models import RebindError
 
 
 def test_images_to_pdf_fit_handles_rgba_webp_grayscale_and_exif(
@@ -74,7 +74,7 @@ def test_pdf_to_images_encrypted_raises(
     tmp_path: Path, make_pdf: Callable[..., Path]
 ) -> None:
     locked = make_pdf("locked.pdf", pages=2, encrypted=True)
-    with pytest.raises(ReamError) as exc:
+    with pytest.raises(RebindError) as exc:
         pdf_to_images(locked, tmp_path)
     assert exc.value.code == "PDF_ENCRYPTED"
 
@@ -104,7 +104,7 @@ def test_images_to_pdf_trns_transparency_flattens_to_white(tmp_path: Path) -> No
         assert sample[0] > 240 and sample[1] > 240 and sample[2] > 240
 
 
-def test_images_to_pdf_wraps_decompression_bomb_as_ream_error(
+def test_images_to_pdf_wraps_decompression_bomb_as_rebind_error(
     tmp_path: Path,
     make_image: Callable[..., Path],
     monkeypatch: pytest.MonkeyPatch,
@@ -115,6 +115,6 @@ def test_images_to_pdf_wraps_decompression_bomb_as_ream_error(
         raise Image.DecompressionBombError("too huge")
 
     monkeypatch.setattr(Image, "open", _bomb)
-    with pytest.raises(ReamError) as exc:
+    with pytest.raises(RebindError) as exc:
         images_to_pdf([img], tmp_path)
     assert exc.value.code == "INVALID_INPUT"

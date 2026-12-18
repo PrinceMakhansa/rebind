@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import pytest
 
-from ream.core.models import ReamError
-from ream.core.ranges import parse_page_ranges
+from rebind.core.models import RebindError
+from rebind.core.ranges import parse_page_ranges
 
 
 def test_single_and_ranges() -> None:
@@ -22,7 +22,7 @@ def test_single_page_end_keyword() -> None:
     "bad",
     ["", "   ", "0", "-1", "5-2", "1-11", "11", "abc", "2-3-4", "1, ", ",2"],
 )
-def test_invalid_ranges_raise_ream_error(bad: str) -> None:
-    with pytest.raises(ReamError) as exc:
+def test_invalid_ranges_raise_rebind_error(bad: str) -> None:
+    with pytest.raises(RebindError) as exc:
         parse_page_ranges(bad, 10)
     assert exc.value.code == "INVALID_RANGE"

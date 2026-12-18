@@ -5,12 +5,12 @@ import sys
 
 def main() -> None:
     if len(sys.argv) <= 1:
-        from ream.ui.app import launch_ui
+        from rebind.ui.app import launch_ui
 
         launch_ui()
         return
 
-    from ream.cli import main as cli_main
+    from rebind.cli import main as cli_main
 
     raise SystemExit(cli_main(sys.argv[1:]))
 

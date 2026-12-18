@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from ream.core.naming import atomic_output, sanitize_range_tag, unique_dir, unique_path
+from rebind.core.naming import atomic_output, sanitize_range_tag, unique_dir, unique_path
 
 
 def test_unique_path_suffixes_and_preserves_unicode(tmp_path: Path) -> None:

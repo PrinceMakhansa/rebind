@@ -5,8 +5,8 @@ from pathlib import Path
 
 import pytest
 
-from ream import cli
-from ream.config import ReamConfig
+from rebind import cli
+from rebind.config import RebindConfig
 
 
 def test_cli_operations_end_to_end(
@@ -44,7 +44,7 @@ def test_cli_operations_end_to_end(
     assert (out_dir / "b.docx").exists()
 
 
-def test_cli_returns_1_on_ream_error(capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_returns_1_on_rebind_error(capsys: pytest.CaptureFixture[str]) -> None:
     code = cli.main(["compress", "definitely_missing_file.pdf"])
     assert code == 1
     captured = capsys.readouterr()
@@ -60,7 +60,7 @@ def test_cli_context_action_triggers_toast(
     pdf = make_pdf("report.pdf", pages=1)
     toasts: list[tuple[str, str]] = []
     monkeypatch.setattr(cli, "send_toast", lambda title, body: toasts.append((title, body)))
-    monkeypatch.setattr(cli, "load_config", lambda: ReamConfig())
+    monkeypatch.setattr(cli, "load_config", lambda: RebindConfig())
 
     code = cli.main(["context", "compress", str(pdf)])
     assert code == 0
@@ -74,7 +74,7 @@ def test_cli_context_error_triggers_error_toast(
 ) -> None:
     toasts: list[tuple[str, str]] = []
     monkeypatch.setattr(cli, "send_toast", lambda title, body: toasts.append((title, body)))
-    monkeypatch.setattr(cli, "load_config", lambda: ReamConfig())
+    monkeypatch.setattr(cli, "load_config", lambda: RebindConfig())
 
     code = cli.main(["context", "compress", "nope.pdf"])
     assert code == 1

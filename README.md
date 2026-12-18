@@ -1,4 +1,4 @@
-# Ream
+# Rebind
 
 A fast, local document conversion utility for Windows.
 
@@ -9,7 +9,7 @@ No uploads or file size caps — trigger conversions from Windows File Explorer'
 - **PDF ↔ Word (`.docx`)** — Fast pure-Python conversion (`pdf2docx`) plus optional high-fidelity Microsoft Word COM mode. Word → PDF uses Microsoft Word COM natively with automatic LibreOffice (`soffice`) fallback.
 - **PDF utilities** — Merge (ordered), split (extract page ranges or burst every page), compress (`light`, `balanced`, `max`), and rotate (`90°`, `180°`, `270°`, full or partial page range).
 - **Images ↔ PDF** — Combine `PNG`, `JPG`, and `WEBP` (with EXIF auto-orientation and alpha flattening) into PDF (`fit` or `A4`), or render PDF pages to `PNG`/`JPG`.
-- **Agent-ready CLI** — Universal `--json` output and `ream inspect` metadata checks, plus a bundled `SKILL.md` so AI agents call `ream` directly instead of writing throwaway conversion scripts.
+- **Agent-ready CLI** — Universal `--json` output and `rebind inspect` metadata checks, plus a bundled `SKILL.md` so AI agents call `rebind` directly instead of writing throwaway conversion scripts.
 - **Safe by default** — Source files are never modified. Outputs write atomically next to source files with automatic ` (2)` suffixing if a file already exists.
 
 ## Requirements
@@ -23,16 +23,16 @@ No uploads or file size caps — trigger conversions from Windows File Explorer'
 ### Global CLI (recommended for daily use & AI agents)
 
 ```powershell
-uv tool install git+https://github.com/PrinceMakhansa/ream.git
+uv tool install git+https://github.com/PrinceMakhansa/rebind.git
 ```
 
-Once installed, `ream` is available from any terminal or agent session.
+Once installed, `rebind` is available from any terminal or agent session.
 
 ### From source (development)
 
 ```powershell
-git clone https://github.com/PrinceMakhansa/ream.git
-cd ream
+git clone https://github.com/PrinceMakhansa/rebind.git
+cd rebind
 uv sync
 ```
 
@@ -41,23 +41,23 @@ uv sync
 ### Desktop Drop-Zone UI
 
 ```powershell
-ream
+rebind
 ```
 
-Drop one or more files onto the window (or click **Choose files**). Ream detects the file types and presents only the relevant actions.
+Drop one or more files onto the window (or click **Choose files**). Rebind detects the file types and presents only the relevant actions.
 
 ### Windows Explorer Right-Click Menu
 
 Register per-user `HKCU` context menus (no Administrator / UAC prompt required):
 
 ```powershell
-ream install-menu
+rebind install-menu
 ```
 
 Remove them at any time:
 
 ```powershell
-ream uninstall-menu
+rebind uninstall-menu
 ```
 
 > **Windows 11 note:** Classic per-user registry submenus appear under **Show more options** (`Shift + Right-Click`). On Windows 10 they appear directly in the right-click menu.
@@ -70,40 +70,40 @@ Add `--json` before or after any subcommand for structured JSON output.
 
 ```powershell
 # Inspect page count, size, and encryption
-ream inspect report.pdf --json
+rebind inspect report.pdf --json
 
 # PDF <-> Word
-ream pdf2docx report.pdf [--engine fast|word|auto] [--out DIR]
-ream docx2pdf proposal.docx [--out DIR]
+rebind pdf2docx report.pdf [--engine fast|word|auto] [--out DIR]
+rebind docx2pdf proposal.docx [--out DIR]
 
 # PDF utilities
-ream merge a.pdf b.pdf c.pdf [--out combined.pdf]
-ream split book.pdf --pages "1-3, 5, 8-end"
-ream split book.pdf --burst
-ream compress scan.pdf --preset balanced
-ream rotate slides.pdf --angle 90 [--pages "2-4"]
+rebind merge a.pdf b.pdf c.pdf [--out combined.pdf]
+rebind split book.pdf --pages "1-3, 5, 8-end"
+rebind split book.pdf --burst
+rebind compress scan.pdf --preset balanced
+rebind rotate slides.pdf --angle 90 [--pages "2-4"]
 
 # Images <-> PDF
-ream img2pdf page1.png page2.webp --page-size a4
-ream pdf2img deck.pdf --format png --dpi 150 [--pages "1-3"]
+rebind img2pdf page1.png page2.webp --page-size a4
+rebind pdf2img deck.pdf --format png --dpi 150 [--pages "1-3"]
 
 # Open desktop UI preloaded with files
-ream open report.pdf
+rebind open report.pdf
 ```
 
 *(If running from a local clone without `uv tool install`, prefix commands with `uv run`.)*
 
 ## For AI Agents
 
-This repository ships an Agent Skill at [`skills/ream/SKILL.md`](skills/ream/SKILL.md) compatible with Claude Code, Cursor, Codex, Antigravity, and OpenCode.
+This repository ships an Agent Skill at [`skills/rebind/SKILL.md`](skills/rebind/SKILL.md) compatible with Claude Code, Cursor, Codex, Antigravity, and OpenCode.
 
 Install the skill directly from GitHub:
 
 ```bash
-npx skills add PrinceMakhansa/ream
+npx skills add PrinceMakhansa/rebind
 ```
 
-With the skill installed and `ream` on `PATH`, agents automatically inspect and convert documents via `ream <command> --json` instead of writing ad-hoc Python scripts:
+With the skill installed and `rebind` on `PATH`, agents automatically inspect and convert documents via `rebind <command> --json` instead of writing ad-hoc Python scripts:
 
 ```json
 {
@@ -119,7 +119,7 @@ With the skill installed and `ream` on `PATH`, agents automatically inspect and 
 
 ## Configuration
 
-Settings are stored at `%APPDATA%\ream\config.json` and can be edited from the **Settings** dialog in the desktop UI:
+Settings are stored at `%APPDATA%\rebind\config.json` and can be edited from the **Settings** dialog in the desktop UI:
 
 - **PDF to Word engine:** `fast` (`pdf2docx`, default) or `word` (Microsoft Word COM)
 - **Output location:** next to source file (default) or a custom folder

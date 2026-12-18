@@ -5,25 +5,25 @@ from pathlib import Path
 
 import pytest
 
-from ream.core.dispatcher import inspect_file, run_job
-from ream.core.models import JobRequest, Operation, ReamError
+from rebind.core.dispatcher import inspect_file, run_job
+from rebind.core.models import JobRequest, Operation, RebindError
 
 
 def test_run_job_validates_missing_empty_and_wrong_extension(
     tmp_path: Path, make_image: Callable[..., Path]
 ) -> None:
-    with pytest.raises(ReamError) as exc:
+    with pytest.raises(RebindError) as exc:
         run_job(JobRequest(Operation.COMPRESS_PDF, [tmp_path / "missing.pdf"]))
     assert exc.value.code == "INVALID_INPUT"
 
     empty = tmp_path / "empty.pdf"
     empty.write_bytes(b"")
-    with pytest.raises(ReamError) as exc:
+    with pytest.raises(RebindError) as exc:
         run_job(JobRequest(Operation.COMPRESS_PDF, [empty]))
     assert exc.value.code == "INVALID_INPUT"
 
     img = make_image("pic.png")
-    with pytest.raises(ReamError) as exc:
+    with pytest.raises(RebindError) as exc:
         run_job(JobRequest(Operation.ROTATE_PDF, [img]))
     assert exc.value.code == "INVALID_INPUT"
 

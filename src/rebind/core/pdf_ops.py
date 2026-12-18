@@ -8,9 +8,9 @@ from typing import Literal
 import pymupdf
 from PIL import Image
 
-from ream.core.models import ProgressCallback, ReamError
-from ream.core.naming import atomic_output, sanitize_range_tag, unique_dir, unique_path
-from ream.core.ranges import parse_page_ranges
+from rebind.core.models import ProgressCallback, RebindError
+from rebind.core.naming import atomic_output, sanitize_range_tag, unique_dir, unique_path
+from rebind.core.ranges import parse_page_ranges
 
 CompressPreset = Literal["light", "balanced", "max"]
 SplitMode = Literal["extract", "burst"]
@@ -26,7 +26,7 @@ def open_pdf(path: Path) -> pymupdf.Document:
     try:
         doc = pymupdf.open(str(path))
     except Exception as exc:
-        raise ReamError(
+        raise RebindError(
             "INVALID_INPUT",
             f"Could not open '{path.name}' as a valid PDF.",
             hint="Verify the file is not corrupted.",
@@ -34,14 +34,14 @@ def open_pdf(path: Path) -> pymupdf.Document:
 
     if doc.needs_pass:
         doc.close()
-        raise ReamError(
+        raise RebindError(
             "PDF_ENCRYPTED",
             f"'{path.name}' is password-protected and cannot be processed.",
             hint="Remove the PDF password first.",
         )
     if len(doc) < 1:
         doc.close()
-        raise ReamError("INVALID_INPUT", f"'{path.name}' has no pages.")
+        raise RebindError("INVALID_INPUT", f"'{path.name}' has no pages.")
     return doc
 
 
@@ -57,7 +57,7 @@ def merge_pdfs(
     progress: ProgressCallback | None = None,
 ) -> tuple[list[Path], list[str]]:
     if len(inputs) < 2:
-        raise ReamError("INVALID_INPUT", "Merge requires at least 2 PDF files.")
+        raise RebindError("INVALID_INPUT", "Merge requires at least 2 PDF files.")
 
     # Validate every input upfront before creating output
     docs: list[pymupdf.Document] = []
@@ -101,14 +101,14 @@ def split_pdf(
     progress: ProgressCallback | None = None,
 ) -> tuple[list[Path], list[str]]:
     if mode not in ("extract", "burst"):
-        raise ReamError("INVALID_OPTION", f"Unsupported split mode: '{mode}'.")
+        raise RebindError("INVALID_OPTION", f"Unsupported split mode: '{mode}'.")
 
     doc = open_pdf(src)
     try:
         total = len(doc)
         if mode == "extract":
             if not pages:
-                raise ReamError(
+                raise RebindError(
                     "INVALID_OPTION",
                     "Page range is required when extracting pages.",
                     hint="Example: 1-3, 5",
@@ -156,7 +156,7 @@ def compress_pdf(
     progress: ProgressCallback | None = None,
 ) -> tuple[list[Path], list[str]]:
     if preset not in ("light", "balanced", "max"):
-        raise ReamError("INVALID_OPTION", f"Unsupported compression preset: '{preset}'.")
+        raise RebindError("INVALID_OPTION", f"Unsupported compression preset: '{preset}'.")
 
     orig_size = src.stat().st_size
     target = unique_path(output_dir, f"{src.stem}_compressed", ".pdf")
@@ -238,7 +238,7 @@ def rotate_pdf(
     progress: ProgressCallback | None = None,
 ) -> tuple[list[Path], list[str]]:
     if angle not in (90, 180, 270):
-        raise ReamError(
+        raise RebindError(
             "INVALID_OPTION",
             f"Rotation angle must be 90, 180, or 270 (got {angle}).",
         )
