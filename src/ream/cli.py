@@ -33,7 +33,7 @@ def _resolve_out_args(out_arg: str | None) -> tuple[Path | None, Path | None]:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="ream",
-        description="Local, ad-free document conversion utility.",
+        description="Local document conversion utility.",
     )
     parser.add_argument("--version", action="version", version=f"ream {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)

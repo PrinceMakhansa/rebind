@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "ream"
 version = "0.1.0"
-description = "Local, ad-free document conversion utility for Windows"
+description = "Local document conversion utility for Windows"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
@@ -22,6 +22,11 @@ ream = "ream.__main__:main"
 
 [project.gui-scripts]
 ream-ui = "ream.ui.app:launch_ui"
+
+[project.urls]
+Homepage = "https://github.com/PrinceMakhansa/ream"
+Repository = "https://github.com/PrinceMakhansa/ream"
+Issues = "https://github.com/PrinceMakhansa/ream/issues"
 
 [dependency-groups]
 dev = [

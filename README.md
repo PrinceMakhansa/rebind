@@ -1,8 +1,8 @@
 # Ream
 
-A fast, 100% local, ad-free document conversion utility for Windows.
+A fast, local document conversion utility for Windows.
 
-No uploads, no ads, no file size caps — trigger conversions from Windows File Explorer's right-click menu, a minimal desktop drop-zone window, or the command line.
+No uploads or file size caps — trigger conversions from Windows File Explorer's right-click menu, a minimal desktop drop-zone window, or the command line.
 
 ## Features
 
@@ -20,7 +20,7 @@ No uploads, no ads, no file size caps — trigger conversions from Windows File 
 ## Installation
 
 ```powershell
-git clone https://github.com/<your-username>/ream.git
+git clone https://github.com/PrinceMakhansa/ream.git
 cd ream
 uv sync
 ```
@@ -57,7 +57,7 @@ Right-click menu actions run silently via `pythonw.exe` (no console window flash
 
 ```powershell
 # PDF <-> Word
-uv run ream pdf2docx report.pdf [--engine fast|word] [--out DIR]
+uv run ream pdf2docx report.pdf [--engine fast|word|auto] [--out DIR]
 uv run ream docx2pdf proposal.docx [--out DIR]
 
 # PDF utilities
