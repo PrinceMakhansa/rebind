@@ -1,4 +1,4 @@
-# Rebind
+# <img src="src/rebind/ui/assets/rebind.svg" width="28" height="28" align="absmiddle" alt="Rebind logo" /> Rebind
 
 A fast, local document conversion utility for Windows.
 

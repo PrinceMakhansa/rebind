@@ -12,13 +12,15 @@ from rebind.windows import notify, registry
 
 def test_build_menu_spec_covers_all_extensions_with_cascading_hkcu() -> None:
     pyw = Path(r"D:\coding\projects\rebind\.venv\Scripts\pythonw.exe")
-    spec = registry.build_menu_spec(pyw)
+    icon = Path(r"D:\coding\projects\rebind\src\rebind\ui\assets\rebind.ico")
+    spec = registry.build_menu_spec(pyw, icon_path=icon)
 
     for ext in registry.MENU_EXTENSIONS:
         root = rf"Software\Classes\SystemFileAssociations\{ext}\shell\Rebind"
         assert root in spec
         assert spec[root]["MUIVerb"] == "Rebind"
         assert spec[root]["SubCommands"] == ""
+        assert spec[root]["Icon"] == str(icon)
 
     pdf_root = r"Software\Classes\SystemFileAssociations\.pdf\shell\Rebind\shell"
     pdf_cmd_keys = [k for k in spec if k.startswith(pdf_root) and k.endswith(r"\command")]
@@ -63,6 +65,8 @@ def test_notify_escapes_xml_and_never_raises(monkeypatch: pytest.MonkeyPatch) ->
     script = base64.b64decode(encoded).decode("utf-16-le")
     assert "Rebind &lt;Done&gt;" in script
     assert "Q4 &amp; Q3 -&gt; OK" in script
+    assert 'placement="appLogoOverride"' in script
+    assert "rebind.png" in script
     expected_flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     assert captured["kwargs"].get("creationflags") == expected_flags
 

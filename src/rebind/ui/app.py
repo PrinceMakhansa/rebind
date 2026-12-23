@@ -20,6 +20,7 @@ from rebind.windows.registry import (
 from rebind.windows.word_com import is_word_available
 
 ASSETS_DIR = Path(__file__).resolve().parent / "assets"
+ICON_PATH = ASSETS_DIR / "rebind.ico"
 
 _SINGLE_PDF_OPS = ["pdf2docx", "compress", "split", "rotate", "pdf2img"]
 
@@ -310,4 +311,5 @@ def launch_ui(initial_files: list[Path] | None = None) -> None:
         background_color="#F7F6F3",
     )
     api.attach_window(window)
-    webview.start(_bind_native_drop, window, debug=False)
+    icon = str(ICON_PATH) if ICON_PATH.is_file() else None
+    webview.start(_bind_native_drop, window, debug=False, icon=icon)

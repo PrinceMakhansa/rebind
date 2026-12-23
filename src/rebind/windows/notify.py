@@ -3,9 +3,11 @@ from __future__ import annotations
 import base64
 import subprocess
 import sys
+from pathlib import Path
 from xml.sax.saxutils import escape
 
 _APP_ID = "{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\\WindowsPowerShell\\v1.0\\powershell.exe"
+_TOAST_ICON = Path(__file__).resolve().parent.parent / "ui" / "assets" / "rebind.png"
 
 
 def send_toast(title: str, body: str) -> None:
@@ -15,6 +17,10 @@ def send_toast(title: str, body: str) -> None:
 
     safe_title = escape(title).replace("'", "''")
     safe_body = escape(body).replace("'", "''")
+    icon_tag = ""
+    if _TOAST_ICON.is_file():
+        safe_uri = escape(_TOAST_ICON.resolve().as_uri()).replace("'", "''")
+        icon_tag = f'<image placement="appLogoOverride" hint-crop="none" src="{safe_uri}"/>'
 
     ps_script = (
         "[Windows.UI.Notifications.ToastNotificationManager, "
@@ -22,7 +28,7 @@ def send_toast(title: str, body: str) -> None:
         "[Windows.Data.Xml.Dom.XmlDocument, "
         "Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] | Out-Null; "
         f"$xml = '<toast><visual><binding template=\"ToastGeneric\">"
-        f"<text>{safe_title}</text><text>{safe_body}</text>"
+        f"{icon_tag}<text>{safe_title}</text><text>{safe_body}</text>"
         "</binding></visual></toast>'; "
         "$doc = New-Object Windows.Data.Xml.Dom.XmlDocument; "
         "$doc.LoadXml($xml); "

@@ -51,17 +51,30 @@ def resolve_pythonw(override: Path | None = None) -> Path:
     return pyw if pyw.is_file() else exe
 
 
-def build_menu_spec(pythonw_exe: Path) -> dict[str, dict[str, str]]:
+def resolve_icon(override: Path | None = None) -> Path | None:
+    if override is not None:
+        return override
+    candidate = Path(__file__).resolve().parent.parent / "ui" / "assets" / "rebind.ico"
+    return candidate if candidate.is_file() else None
+
+
+def build_menu_spec(
+    pythonw_exe: Path,
+    icon_path: Path | None = None,
+) -> dict[str, dict[str, str]]:
     """Build pure HKCU registry key/value mapping for Explorer cascading submenus."""
     spec: dict[str, dict[str, str]] = {}
     exe_str = str(pythonw_exe)
 
     for ext in MENU_EXTENSIONS:
         root = rf"Software\Classes\SystemFileAssociations\{ext}\shell\Rebind"
-        spec[root] = {
+        root_vals: dict[str, str] = {
             "MUIVerb": "Rebind",
             "SubCommands": "",
         }
+        if icon_path is not None:
+            root_vals["Icon"] = str(icon_path)
+        spec[root] = root_vals
         for verb_id, label, sub_args in _actions_for_ext(ext):
             verb_key = rf"{root}\shell\{verb_id}"
             spec[verb_key] = {"MUIVerb": label}
@@ -91,13 +104,16 @@ def _delete_tree(winreg_mod: object, root_hive: int, subkey: str) -> None:
         return
 
 
-def install_context_menu(pythonw_exe: Path | None = None) -> list[str]:
+def install_context_menu(
+    pythonw_exe: Path | None = None,
+    icon_path: Path | None = None,
+) -> list[str]:
     """Register per-user HKCU Explorer context menus (no Admin/UAC required)."""
     if sys.platform != "win32":
         raise RebindError("UNSUPPORTED_OS", "Explorer context menu is only available on Windows.")
     import winreg
 
-    spec = build_menu_spec(resolve_pythonw(pythonw_exe))
+    spec = build_menu_spec(resolve_pythonw(pythonw_exe), icon_path=resolve_icon(icon_path))
     written: list[str] = []
     for key_path, values in spec.items():
         with winreg.CreateKeyEx(
