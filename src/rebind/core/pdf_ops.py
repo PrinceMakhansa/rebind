@@ -173,7 +173,7 @@ def compress_pdf(
             doc.save(str(tmp), garbage=4, deflate=True, clean=True)
             new_size = tmp.stat().st_size
             if new_size >= orig_size:
-                shutil.copy2(src, tmp)
+                shutil.copyfile(src, tmp)
                 warnings.append("PDF is already well-compressed.")
             elif orig_size > 0 and (orig_size - new_size) / orig_size < 0.01:
                 warnings.append("PDF is already well-compressed.")

@@ -92,3 +92,21 @@ def test_reveal_in_explorer_passes_separate_select_arg_for_spaced_paths(
     api = RebindAPI(config_path=tmp_path / "config.json")
     assert api.reveal_in_explorer(str(spaced)) is True
     assert called[0] == ["explorer.exe", "/select,", str(spaced.resolve())]
+
+
+def test_pick_files_and_folder_pass_home_directory(tmp_path: Path) -> None:
+    calls: list[dict[str, object]] = []
+
+    class _StubWindow:
+        def create_file_dialog(self, mode: object, **kwargs: object) -> list[str]:
+            calls.append({"mode": mode, **kwargs})
+            return [str(tmp_path)]
+
+    api = RebindAPI(config_path=tmp_path / "config.json")
+    api.attach_window(_StubWindow())
+
+    assert api.pick_files() == [str(tmp_path)]
+    assert api.pick_folder() == str(tmp_path)
+    assert len(calls) == 2
+    assert calls[0]["directory"] == str(Path.home())
+    assert calls[1]["directory"] == str(Path.home())

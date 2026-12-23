@@ -1,6 +1,6 @@
 ---
 name: rebind
-description: Use the local `rebind` CLI directly for PDF, Word (.docx/.doc), and image conversions instead of writing ad-hoc Python scripts. Trigger whenever the user asks to convert PDF to Word, Word to PDF, merge PDFs, split or extract PDF pages, compress a PDF, rotate PDF pages, turn images (PNG/JPG/WEBP) into a PDF, render PDF pages to images, or inspect a PDF's page count or encryption status.
+description: Use the local `rebind` CLI directly for reading, inspecting, and converting PDF, Word (.docx/.doc), and image files instead of writing ad-hoc Python scripts. Trigger whenever the user asks to read or extract text/Markdown from a PDF or Word document, convert PDF to Word, Word to PDF, merge PDFs, split or extract PDF pages, compress a PDF, rotate PDF pages, turn images (PNG/JPG/WEBP) into a PDF, render PDF pages to images, or inspect a PDF's page count or encryption status.
 ---
 
 # Rebind — Local Document CLI for Agents
@@ -19,6 +19,11 @@ Use `rebind` directly instead of writing throwaway `pypdf`/`python-docx`/`pdf2im
 ```bash
 # Inspect page count, size, kind, and encryption
 rebind inspect file.pdf other.pdf --json
+
+# Read / extract text or Markdown from PDF or Word (.docx)
+rebind text report.pdf --pages "1-3" --json
+rebind text report.pdf --format markdown --json
+rebind text proposal.docx --format markdown --out notes.md --json
 
 # PDF -> Word (.docx)  (default engine: fast/pdf2docx; use auto or word for complex layouts on Windows)
 rebind pdf2docx report.pdf --engine fast --json
@@ -62,6 +67,25 @@ rebind pdf2img deck.pdf --format png --dpi 150 --pages "1-3" --json
   "warnings": []
 }
 ```
+
+**Text extraction success (`rebind text`, exit `0`):**
+```json
+{
+  "ok": true,
+  "operation": "text",
+  "source": "D:\\docs\\report.pdf",
+  "kind": "pdf",
+  "format": "text",
+  "page_count": 3,
+  "extracted_pages": [1, 2],
+  "char_count": 1420,
+  "duration_ms": 14,
+  "warnings": [],
+  "text": "...",
+  "pages": [{"page": 1, "text": "..."}, {"page": 2, "text": "..."}]
+}
+```
+*(When `--out` is passed, `outputs` and `output_bytes` are returned instead of inline `text`/`pages`.)*
 
 **Error (exit `1`):**
 ```json

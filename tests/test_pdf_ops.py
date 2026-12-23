@@ -133,6 +133,24 @@ def test_compress_already_optimal_emits_warning_without_bloat(
     assert any("already well-compressed" in w.lower() for w in warnings)
 
 
+def test_compress_fallback_does_not_propagate_readonly_bit(
+    tmp_path: Path, make_pdf: Callable[..., Path]
+) -> None:
+    import os
+    import stat
+
+    src = make_pdf("readonly.pdf", pages=1)
+    first_out, _ = compress_pdf(src, tmp_path, preset="balanced")
+    ro_src = first_out[0]
+    os.chmod(ro_src, stat.S_IREAD)
+    try:
+        outputs, warnings = compress_pdf(ro_src, tmp_path, preset="balanced")
+        assert any("already well-compressed" in w.lower() for w in warnings)
+        assert bool(outputs[0].stat().st_mode & stat.S_IWRITE)
+    finally:
+        os.chmod(ro_src, stat.S_IWRITE | stat.S_IREAD)
+
+
 def test_encrypted_pdf_rejected_across_ops(
     tmp_path: Path, make_pdf: Callable[..., Path]
 ) -> None:

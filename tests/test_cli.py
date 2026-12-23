@@ -186,3 +186,57 @@ def test_cli_json_error_schema_on_encrypted_and_missing_pdf(
     err2 = json.loads(capsys.readouterr().out)
     assert err2["ok"] is False
     assert err2["code"] == "INVALID_INPUT"
+
+
+def test_cli_text_pdf_and_docx_human_json_and_out(
+    tmp_path: Path,
+    make_pdf: Callable[..., Path],
+    make_docx: Callable[..., Path],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    import json
+
+    pdf = make_pdf("guide.pdf", pages=3, text_prefix="Guide")
+    docx_file = make_docx("memo.docx", text="Hello CLI Text")
+
+    # Human stdout
+    assert cli.main(["text", str(pdf), "--pages", "2"]) == 0
+    out = capsys.readouterr().out
+    assert "Guide 2" in out
+    assert "Guide 1" not in out
+
+    # --json AFTER subcommand
+    assert cli.main(["text", str(pdf), "--pages", "1-2", "--json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["ok"] is True
+    assert data["operation"] == "text"
+    assert data["kind"] == "pdf"
+    assert data["page_count"] == 3
+    assert data["extracted_pages"] == [1, 2]
+    assert len(data["pages"]) == 2
+    assert "Guide 1" in data["text"]
+
+    # --json BEFORE subcommand on DOCX with markdown + --out file
+    out_md = tmp_path / "out" / "memo.md"
+    assert (
+        cli.main(["--json", "text", str(docx_file), "--format", "markdown", "--out", str(out_md)])
+        == 0
+    )
+    saved = json.loads(capsys.readouterr().out)
+    assert saved["ok"] is True
+    assert saved["kind"] == "docx"
+    assert saved["outputs"] == [str(out_md)]
+    assert "text" not in saved
+    assert "Hello CLI Text" in out_md.read_text(encoding="utf-8")
+
+    # Error JSON on --pages with DOCX and encrypted PDF
+    assert cli.main(["text", str(docx_file), "--pages", "1", "--json"]) == 1
+    err_docx = json.loads(capsys.readouterr().out)
+    assert err_docx["ok"] is False
+    assert err_docx["code"] == "INVALID_OPTION"
+
+    locked = make_pdf("locked.pdf", pages=1, encrypted=True)
+    assert cli.main(["text", str(locked), "--json"]) == 1
+    err_pdf = json.loads(capsys.readouterr().out)
+    assert err_pdf["ok"] is False
+    assert err_pdf["code"] == "PDF_ENCRYPTED"

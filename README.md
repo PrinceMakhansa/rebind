@@ -9,7 +9,7 @@ No uploads or file size caps — trigger conversions from Windows File Explorer'
 - **PDF ↔ Word (`.docx`)** — Fast pure-Python conversion (`pdf2docx`) plus optional high-fidelity Microsoft Word COM mode. Word → PDF uses Microsoft Word COM natively with automatic LibreOffice (`soffice`) fallback.
 - **PDF utilities** — Merge (ordered), split (extract page ranges or burst every page), compress (`light`, `balanced`, `max`), and rotate (`90°`, `180°`, `270°`, full or partial page range).
 - **Images ↔ PDF** — Combine `PNG`, `JPG`, and `WEBP` (with EXIF auto-orientation and alpha flattening) into PDF (`fit` or `A4`), or render PDF pages to `PNG`/`JPG`.
-- **Agent-ready CLI** — Universal `--json` output and `rebind inspect` metadata checks, plus a bundled `SKILL.md` so AI agents call `rebind` directly instead of writing throwaway conversion scripts.
+- **Agent-ready CLI** — Universal `--json` output, `rebind inspect` metadata checks, and `rebind text` PDF/DOCX text & Markdown extraction, plus a bundled `SKILL.md` so AI agents read and convert documents directly instead of writing throwaway scripts.
 - **Safe by default** — Source files are never modified. Outputs write atomically next to source files with automatic ` (2)` suffixing if a file already exists.
 
 ## Requirements
@@ -71,6 +71,10 @@ Add `--json` before or after any subcommand for structured JSON output.
 ```powershell
 # Inspect page count, size, and encryption
 rebind inspect report.pdf --json
+
+# Extract text or Markdown from PDF or Word (.docx)
+rebind text report.pdf --pages "1-3" --format markdown [--out notes.md]
+rebind text proposal.docx --json
 
 # PDF <-> Word
 rebind pdf2docx report.pdf [--engine fast|word|auto] [--out DIR]

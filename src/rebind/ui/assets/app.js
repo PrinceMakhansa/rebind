@@ -105,6 +105,7 @@
     if (state.busy) return;
     const target = index + delta;
     if (target < 0 || target >= state.files.length) return;
+    clearResult();
     const copy = [...state.files];
     const [item] = copy.splice(index, 1);
     copy.splice(target, 0, item);
@@ -618,6 +619,10 @@
     const s = await api().get_settings();
     state.settings = s;
     $("setting-engine").value = s.pdf_to_docx_engine;
+    const wordOpt = $("setting-engine").querySelector('option[value="word"]');
+    if (wordOpt) {
+      wordOpt.disabled = !s.word_available;
+    }
     $("word-availability-note").textContent = s.word_available
       ? "Microsoft Word detected on this machine."
       : "Microsoft Word not detected; use the fast pdf2docx engine.";

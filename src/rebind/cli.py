@@ -10,6 +10,7 @@ from rebind import __version__
 from rebind.config import load_config
 from rebind.core.dispatcher import inspect_file, run_job
 from rebind.core.models import JobRequest, JobResult, Operation, RebindError
+from rebind.core.text_ops import TextResult, extract_text
 from rebind.windows.notify import send_toast
 from rebind.windows.registry import install_context_menu, uninstall_context_menu
 
@@ -32,8 +33,28 @@ def _resolve_out_args(out_arg: str | None) -> tuple[Path | None, Path | None]:
     return p, None
 
 
+def _resolve_text_out_args(out_arg: str | None) -> tuple[Path | None, Path | None]:
+    if not out_arg:
+        return None, None
+    p = Path(out_arg)
+    if p.suffix.lower() in (".txt", ".md") and not p.is_dir():
+        return p.parent, p
+    return p, None
+
+
+def _safe_print(text: str) -> None:
+    try:
+        print(text)
+    except UnicodeEncodeError:
+        enc = sys.stdout.encoding or "utf-8"
+        print(text.encode(enc, errors="replace").decode(enc, errors="replace"))
+
+
 def _emit_json(payload: dict[str, Any]) -> None:
-    print(json.dumps(payload, ensure_ascii=False))
+    try:
+        print(json.dumps(payload, ensure_ascii=False))
+    except UnicodeEncodeError:
+        print(json.dumps(payload, ensure_ascii=True))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -70,6 +91,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Inspect file type, size, page count, and encryption",
     )
     p_inspect.add_argument("files", nargs="+", help="Files to inspect")
+
+    p_text = sub.add_parser(
+        "text",
+        parents=[json_parent],
+        help="Extract text or Markdown from a PDF or Word (.docx) file",
+    )
+    p_text.add_argument("file", help="Input PDF or DOCX file")
+    p_text.add_argument("--format", dest="fmt", choices=("text", "markdown"), default="text")
+    p_text.add_argument("--pages", help="Optional PDF page range (e.g. '1-3, 5')")
+    p_text.add_argument("--out", help="Optional output file (.txt/.md) or directory")
 
     p_p2d = sub.add_parser(
         "pdf2docx",
@@ -213,6 +244,42 @@ def _print_inspect(items: list[dict[str, Any]], *, as_json: bool) -> None:
         print(f"{item['name']}: {', '.join(parts)}")
 
 
+def _print_text_result(result: TextResult, *, as_json: bool) -> None:
+    if as_json:
+        payload: dict[str, Any] = {
+            "ok": True,
+            "operation": "text",
+            "source": str(result.source),
+            "kind": result.kind,
+            "format": result.fmt,
+            "page_count": result.page_count,
+            "extracted_pages": result.extracted_pages,
+            "char_count": result.char_count,
+            "duration_ms": result.duration_ms,
+            "warnings": result.warnings,
+        }
+        if result.outputs:
+            payload["outputs"] = [str(p) for p in result.outputs]
+            payload["output_bytes"] = result.output_bytes
+        else:
+            payload["text"] = result.text
+            payload["pages"] = (
+                [{"page": p.page, "text": p.text} for p in result.pages]
+                if result.pages is not None
+                else None
+            )
+        _emit_json(payload)
+        return
+
+    if result.outputs:
+        secs = result.duration_ms / 1000.0
+        print(f"{result.outputs[0]} ({_format_bytes(result.output_bytes)}, {secs:.2f}s)")
+    else:
+        _safe_print(result.text)
+    for warning in result.warnings:
+        print(f"note: {warning}", file=sys.stderr)
+
+
 def _run_context_action(action: str, file_arg: str) -> int:
     cfg = load_config()
     src = Path(file_arg)
@@ -319,6 +386,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "inspect":
             items = [inspect_file(Path(f)) for f in args.files]
             _print_inspect(items, as_json=as_json)
+            return 0
+        if args.command == "text":
+            out_dir, out_path = _resolve_text_out_args(args.out)
+            text_res = extract_text(
+                Path(args.file),
+                fmt=args.fmt,
+                pages=args.pages,
+                output_dir=out_dir,
+                output_path=out_path,
+            )
+            _print_text_result(text_res, as_json=as_json)
             return 0
         if args.command == "install-menu":
             keys = install_context_menu()

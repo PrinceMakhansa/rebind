@@ -100,6 +100,7 @@ class RebindAPI:
         mode = dialog_type.OPEN if dialog_type is not None else webview.OPEN_DIALOG
         selected = self._window.create_file_dialog(
             mode,
+            directory=str(Path.home()),
             allow_multiple=True,
             file_types=file_types,
         )
@@ -112,7 +113,7 @@ class RebindAPI:
 
         dialog_type = getattr(webview, "FileDialog", None)
         mode = dialog_type.FOLDER if dialog_type is not None else webview.FOLDER_DIALOG
-        selected = self._window.create_file_dialog(mode)
+        selected = self._window.create_file_dialog(mode, directory=str(Path.home()))
         if not selected:
             return None
         return str(selected[0])
@@ -305,6 +306,7 @@ def launch_ui(initial_files: list[Path] | None = None) -> None:
         width=760,
         height=580,
         min_size=(640, 480),
+        easy_drag=False,
         background_color="#F7F6F3",
     )
     api.attach_window(window)
