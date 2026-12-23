@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import contextlib
+import io
 import statistics
 import time
 from dataclasses import dataclass, field
@@ -109,8 +111,9 @@ def _extract_pdf_page_markdown(page: pymupdf.Page, body_size: float) -> str:
     table_bboxes: list[tuple[float, float, float, float]] = []
 
     try:
-        finder = page.find_tables()
-        tables = list(finder.tables) if finder is not None else []
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            finder = page.find_tables()
+            tables = list(finder.tables) if finder is not None else []
     except Exception:
         tables = []
 

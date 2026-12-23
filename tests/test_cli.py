@@ -240,3 +240,25 @@ def test_cli_text_pdf_and_docx_human_json_and_out(
     err_pdf = json.loads(capsys.readouterr().out)
     assert err_pdf["ok"] is False
     assert err_pdf["code"] == "PDF_ENCRYPTED"
+
+
+def test_cli_text_pdf_markdown_json_emits_pure_json_in_fresh_process(
+    make_pdf: Callable[..., Path],
+) -> None:
+    import json
+    import subprocess
+    import sys
+
+    pdf = make_pdf("fresh.pdf", pages=1, text_prefix="Clean JSON")
+    proc = subprocess.run(
+        [sys.executable, "-m", "rebind", "text", str(pdf), "--format", "markdown", "--json"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0
+    payload = json.loads(proc.stdout)
+    assert payload["ok"] is True
+    assert payload["format"] == "markdown"
+    assert "Clean JSON" in payload["text"]
+    assert "pymupdf_layout" not in proc.stdout
